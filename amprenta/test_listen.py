@@ -110,8 +110,48 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert post("abc123")["ok"] and code("/health") == 200
     os.environ["AMPRENTA_OPEN"] = "1"   # demo deschis: panoul merge fara parola, chiar daca parola ramane setata
     assert code("/api/state") == 200
+    # demo deschis, dar stergerile si emailurile fanilor raman sub parola
+    old_rel, monitor.RELEASES = monitor.RELEASES, os.path.join(d, "lansari.json")
+    monitor.save_releases([{**monitor.planner.new_release("Piesa", "2099-03-05"), "id": 1, "slug": "x/piesa",
+                            "fans": [{"email": "fan@x.ro", "consent_at": "2099-01-01"}]}])
+    def send(path, body, pw=None):
+        h = {"Content-Type": "application/json"}
+        if pw:
+            h["Authorization"] = "Basic " + base64.b64encode(f"admin:{pw}".encode()).decode()
+        req = urllib.request.Request(url + path, data=json.dumps(body).encode(), headers=h)
+        try:
+            r = urllib.request.urlopen(req)
+            return r.status, json.load(r) if r.headers.get("Content-Type") == "application/json" else None
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e) if e.headers.get("Content-Type") == "application/json" else None
+    def releases(pw=None):
+        h = {"Authorization": "Basic " + base64.b64encode(f"admin:{pw}".encode()).decode()} if pw else {}
+        return json.load(urllib.request.urlopen(urllib.request.Request(url + "/api/releases", headers=h)))
+    r = releases()
+    assert "fans" not in r[0] and r[0]["stats"]["fans"] == 1   # numarul fanilor, fara adrese
+    assert releases("parola-test")[0]["fans"][0]["email"] == "fan@x.ro"
+    assert send("/api/releases", {"action": "delete", "id": 1}) == (403, {"error": "Ștergerea cere parola administratorului.", "login": "/admin"})
+    assert send("/api/songs/delete", {"id": 1})[0] == 403
+    st, rs = send("/api/releases", {"action": "task", "id": 1, "task": "pitch", "done": True})   # restul Lansarii merge
+    assert st == 200 and "fans" not in rs[0] and "pitch" in rs[0]["done"]
+    assert code("/admin") == 401 and code("/admin", "parola-test") == 200   # 200 = redirect urmat catre panou
+    assert send("/api/releases", {"action": "delete", "id": 1}, "parola-test") == (200, [])
+    monitor.RELEASES = old_rel
     del os.environ["AMPRENTA_OPEN"]
     assert code("/api/state") == 401   # comutatorul scos: parola e ceruta din nou
+    assert send("/api/songs/delete", {"id": 99}, "parola-test")[0] == 404   # cu parola, stergerea ajunge la piesa
+    # Studio din panou: variantele audio (sped up, slowed + reverb) se fac implicit; bifa scoasa le opreste
+    cmds = []
+    class FakeProc:
+        def __init__(self, cmd, **k): cmds.append(cmd); self.stdout = iter(())
+        def wait(self): return 0
+    real_popen, monitor.subprocess.Popen = monitor.subprocess.Popen, FakeProc
+    old_studio, monitor.STUDIO = monitor.STUDIO, tempfile.mkdtemp()
+    os.makedirs(os.path.join(monitor.STUDIO, "input"))
+    monitor.run_studio("", "", upload=None)
+    monitor.run_studio("", "", upload=None, variante=False)
+    monitor.subprocess.Popen, monitor.STUDIO = real_popen, old_studio
+    assert "--fara-variante" not in cmds[0] and "--fara-variante" in cmds[1], cmds
     del os.environ["AMPRENTA_ADMIN"]
     srv.shutdown()
     print("ok")

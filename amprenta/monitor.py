@@ -492,7 +492,7 @@ def relay_fetch(url, log, wait=900):
     return ok
 
 
-def run_studio(url, start, momente=3, data="", upload=None, greutati=None):
+def run_studio(url, start, momente=3, data="", upload=None, greutati=None, variante=True):
     """Ruleaza studio/run.py ca proces separat si tine ultimele 200 de linii de log. Fara url: piesa urcata (upload)."""
     page_url = url   # coperta se ia tot de pe YouTube (thumbnail-ul nu e blocat)
     if url and os.environ.get("YT_RELAY"):
@@ -500,7 +500,9 @@ def run_studio(url, start, momente=3, data="", upload=None, greutati=None):
         if not got:
             return studio_job.update(running=False, ok=False, dir=None)
         url = ""   # clipul e deja in input/: run.py porneste fara descarcare
-    cmd = ([sys.executable, "-u", "run.py"] + ([url] if url else []) + ["--momente", str(momente), "--fara-variante"]
+    # variante = hook-ul si in sped up si slowed + reverb (doar momentul 1, cateva secunde in plus)
+    cmd = ([sys.executable, "-u", "run.py"] + ([url] if url else []) + ["--momente", str(momente)]
+           + ([] if variante else ["--fara-variante"])
            + (["--start", start] if start else []) + (["--data", data] if data else [])
            + (["--greutati", ",".join(f"{w:g}" for w in greutati)] if greutati else []))
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
@@ -620,10 +622,13 @@ def save_releases(rs):
     os.replace(RELEASES + ".tmp", RELEASES)   # scris intreg sau deloc
 
 
-def release_view(r):
-    today = date.today()
+def release_view(r, emails=True):
+    """Lansarea pentru pagina. emails=False (demo deschis, fara parola): fara lista fanilor, ramane doar numarul lor."""
+    today, stats = date.today(), smartlink.stats(r)
+    if not emails:
+        r = {k: v for k, v in r.items() if k != "fans"}
     return {**r, "timeline": planner.timeline(r, today), "alerts": planner.alerts(r, today), "progress": planner.progress(r),
-            "checklist": planner.checklist(r), "page": smartlink.page(r, today), "stats": smartlink.stats(r)}
+            "checklist": planner.checklist(r), "page": smartlink.page(r, today), "stats": stats}
 
 
 def change_release(d):
@@ -680,10 +685,13 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=os.path.join(fp.HERE, "static"), **k)
 
     def trusted(self):
+        """Cine foloseste panoul: administratorul sau, in demo deschis (AMPRENTA_OPEN, jurizare), oricine are adresa.
+        Stergerile si emailurile fanilor raman ale administratorului si in demo deschis: vezi admin()."""
+        return self.admin() or bool(os.environ.get("AMPRENTA_OPEN"))
+
+    def admin(self):
         """Laptopul (127.0.0.1) sau, pe server (Railway), cine stie parola AMPRENTA_ADMIN (HTTP Basic, orice utilizator)."""
         if self.client_address[0] == "127.0.0.1" and not os.environ.get("AMPRENTA_ADMIN"):
-            return True
-        if os.environ.get("AMPRENTA_OPEN"):   # demo deschis (jurizare): oricine are adresa foloseste tot panoul, fara parola
             return True
         pw = os.environ.get("AMPRENTA_ADMIN")
         auth = self.headers.get("Authorization", "")
@@ -709,6 +717,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
         return True
+
+    def need_admin(self):
+        """Demo deschis: stergerile cer parola. Pagina arata mesajul si linkul /admin."""
+        return self.send_json(403, {"error": "Ștergerea cere parola administratorului.", "login": "/admin"})
 
     def send_json(self, code, body):
         data = json.dumps(body).encode()
@@ -768,8 +780,18 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, video_stats(vid))
             except Exception as e:   # video privat, sters, retea
                 return self.send_json(502, {"error": str(e)[:300]})
-        if u.path == "/api/releases" and self.trusted():   # are emailurile fanilor: doar laptopul
-            return self.send_json(200, [release_view(r) for r in load_releases()])
+        if u.path == "/api/releases" and self.trusted():   # emailurile fanilor doar pentru administrator
+            return self.send_json(200, [release_view(r, self.admin()) for r in load_releases()])
+        if u.path == "/admin":   # in demo deschis: aici se cere parola, apoi browserul o trimite la fiecare cerere
+            if self.admin():
+                return self.redirect("/")
+            if not os.environ.get("AMPRENTA_ADMIN"):
+                return self.send_error(403, "parola AMPRENTA_ADMIN nu e setata pe server")
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="Amprenta", charset="UTF-8"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if u.path.startswith("/l/"):
             return self.smart_link(u)
         if u.path == "/api/fanpulse" and self.trusted():
@@ -887,13 +909,18 @@ class Handler(SimpleHTTPRequestHandler):
             return self.export_teaser()
         if self.path == "/api/releases":
             try:
-                rs = change_release(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 65536))))
+                d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 65536)))
+                if d.get("action") == "delete" and not self.admin():   # lansarea are emailurile fanilor
+                    return self.need_admin()
+                rs = change_release(d)
             except ValueError as e:   # mesajul planificatorului, in romana, pentru pagina
                 return self.send_json(422, {"error": str(e)})
             except (KeyError, TypeError, AttributeError):
                 return self.send_error(400)
-            return self.send_json(200, [release_view(r) for r in rs])
+            return self.send_json(200, [release_view(r, self.admin()) for r in rs])
         if self.path == "/api/songs/delete":
+            if not self.admin():
+                return self.need_admin()
             try:
                 sid = int(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))["id"])
             except (ValueError, KeyError, TypeError):
@@ -982,6 +1009,7 @@ class Handler(SimpleHTTPRequestHandler):
             momente = int(d.get("momente") or 3)
             data = str(d.get("data", "")).strip()
             greutati = [float(w) for w in d["greutati"]] if d.get("greutati") else None  # energie, lovituri, repetare
+            variante = d.get("variante", True) is not False   # implicit da; pagina trimite false cand bifa e scoasa
         except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
         if (not YT.match(url) and not (upload and upload.get("audio"))) or (start and not START.match(start)) \
@@ -994,7 +1022,7 @@ class Handler(SimpleHTTPRequestHandler):
             studio_job.update(running=True, url=url or "fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
         if upload and upload.get("audio"):
             url = ""   # piesa urcata are prioritate fata de link
-        threading.Thread(target=run_studio, args=(url, start, momente, data, upload, greutati), daemon=True).start()
+        threading.Thread(target=run_studio, args=(url, start, momente, data, upload, greutati, variante), daemon=True).start()
         self.send_response(202)
         self.end_headers()
 
@@ -1076,6 +1104,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(403, "cheie gresita")
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             f.write(data)
+        os.makedirs(os.path.join(fp.HERE, "data"), exist_ok=True)   # lipseste intr-un repo proaspat clonat
         with open(os.path.join(fp.HERE, "data", "ultima_mostra_telefon.wav"), "wb") as g:   # pentru depanare, doar ultima
             g.write(data)
         st, t0 = {"name": f"{loc} · Live", "url": "telefon"}, time.time()

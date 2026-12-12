@@ -599,6 +599,7 @@ input[type=range]:focus-visible { outline:none; }
       <label><span>Lovituri <small>(cât de des bate ritmul)</small> <output>20</output></span><span class="track"><input type="range" name="w_o" min="0" max="100" step="5" value="20"><span class="dots"></span></span></label>
       <label><span>Repetare <small>(cât de des revine partea)</small> <output>20</output></span><span class="track"><input type="range" name="w_r" min="0" max="100" step="5" value="20"><span class="dots"></span></span></label>
     </fieldset>
+    <label style="grid-column:1 / -1;display:flex;gap:8px;align-items:center"><input type="checkbox" name="variante" checked style="margin:0"> Variante audio ale hook-ului: sped up și slowed + reverb</label>
     <details class="st-extra" id="st-up"><summary>Piesă nelansată: încarcă fișierul în loc de link (pentru teaser înainte de lansare)</summary>
       <div class="two">
         <label>Piesa (MP3, WAV, M4A, FLAC, OGG, max 40 MB; numește-o „Artist - Titlu”)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
@@ -618,7 +619,7 @@ input[type=range]:focus-visible { outline:none; }
     <h3 id="h-teaser" class="p-sec">Teaser din copertă <small>hook-ul peste copertă, apoi cartonașul de final pe care îl editezi aici</small></h3>
     <div id="st-editor"></div>
     <div class="row"><button type="button" class="btn" id="st-export">Exportă teaserul</button>
-      <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="st-auto" checked style="width:auto;height:auto;margin:0"> Exportă singur după fiecare modificare</label>
+      <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="st-auto" checked style="margin:0"> Exportă singur după fiecare modificare</label>
       <span id="st-tmsg" role="status"></span></div>
     <video id="st-tvid" controls playsinline hidden></video>
   </section>
@@ -801,10 +802,16 @@ function renderJobLog(jobs) {
 async function deleteSong(x) {
   if (!x || !confirm(`Ștergi „${x.title}” de ${x.artist}?\n\nSe șterg amprenta și toate difuzările găsite pentru ea, iar piesa nu mai e căutată pe posturi. Nu se poate anula.`)) return;
   const r = await fetch("/api/songs/delete", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: x.id}) }).catch(() => null);
+  if (r && r.status === 403) return needAdmin();
   if (!r || !r.ok) return toast(r && r.status === 404 ? "Piesa era deja ștearsă." : "Nu am putut șterge piesa. Serverul nu răspunde.");
   if (cur && cur.id === x.id) closePanel();
   toast(`Am șters „${x.title}”.`);
   tick();
+}
+// demo deschis (jurizare): panoul merge fara parola, dar stergerile o cer; /admin o cere, apoi intoarce in panou
+function needAdmin() {
+  if (confirm("Ștergerea cere parola administratorului. Te autentifici acum?")) location.href = "/admin";
+  return false;
 }
 function toast(text) {
   const el = Object.assign(document.createElement("div"), { className: "toast", textContent: text });
@@ -1171,9 +1178,9 @@ function renderStudio(s) {
   lg.textContent = s.log.join("\n") || "Pornesc Studio…";
   if (atEnd) lg.scrollTop = lg.scrollHeight;  // urmareste finalul doar daca omul n-a derulat in sus
   showMoments(s);
-  // fara wav-uri (materie prima), Canvas (Spotify il vrea mut) si json; raman clipurile UGC
+  // fara wav-uri (materie prima), Canvas (Spotify il vrea mut) si json; raman clipurile UGC si hook-ul cu variantele lui
   showTeaser(s);
-  $("st-files").innerHTML = s.files.filter(f => !/\.(wav|json|md|png)$|^canvas\.mp4$|^teaser|^endcard|^slide_/.test(f.name)).map(f => {
+  $("st-files").innerHTML = s.files.filter(f => HOOK_AUDIO[f.name] || !/\.(wav|json|md|png)$|^canvas\.mp4$|^teaser|^endcard|^slide_/.test(f.name)).map(f => {
     const u = esc(f.url), n = esc(fileLabel(f.name)), ext = f.name.split(".").pop().toLowerCase();
     const media = ext === "mp4" ? `<video src="${u}" controls preload="metadata"></video>`
       : ext === "wav" ? `<audio src="${u}" controls preload="none"></audio>`
@@ -1184,9 +1191,10 @@ function renderStudio(s) {
   if (s.running) stTimer = setTimeout(pollStudio, 2000);
 }
 // numele fisierelor Studio, pe intelesul artistului (momentele 2..n si variantele vin din ultimul push Studio)
+const HOOK_AUDIO = {"hook.wav": "Hook · original", "hook_sped_up.wav": "Hook · sped up", "hook_slowed_reverb.wav": "Hook · slowed + reverb"};
 function fileLabel(n) {
   const k = (n.match(/_(\d+)\./) || [])[1];
-  return n === "ugc.mp4" ? "Clip UGC · hook (refren)" : /^ugc_\d+\.mp4$/.test(n) ? `Clip UGC · momentul ${k}`
+  return HOOK_AUDIO[n] ? HOOK_AUDIO[n] : n === "ugc.mp4" ? "Clip UGC · hook (refren)" : /^ugc_\d+\.mp4$/.test(n) ? `Clip UGC · momentul ${k}`
     : n;
 }
 // teaser: editorul din studio/editor/endcard.js; ce se vede in editor e exact ce iese in teaser.mp4
@@ -1291,6 +1299,7 @@ $("st-form").onsubmit = async e => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData($("st-form")));
   d.greutati = W_KEYS.map(([k]) => +d[k] / 100); W_KEYS.forEach(([k]) => delete d[k]);
+  d.variante = $("st-form").variante.checked;
   if (!d.greutati.some(w => w > 0)) { $("st-msg").textContent = "Pune cel puțin un slider peste 0."; return; }
   const asUrl = f => f && f.size ? new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }) : "";
   if (d.audio && d.audio.size) d.audio_name = d.audio.name;
@@ -1436,6 +1445,7 @@ function renderReleases(rs) {
 async function relPost(body, errEl) {
   const r = await fetch("/api/releases", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => null);
   if (r && r.ok) { renderReleases(await r.json()); return true; }
+  if (r && r.status === 403) return needAdmin();
   errEl.textContent = r && r.status === 422 ? (await r.json()).error : "Serverul nu răspunde.";
   return false;
 }
