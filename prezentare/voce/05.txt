@@ -1,0 +1,1 @@
+Fiecare piesă primește o amprentă audio. Transformăm sunetul într-o imagine a frecvențelor, păstrăm doar vârfurile cele mai puternice și legăm vârfurile în perechi. Fiecare pereche devine un cod. Din zece secunde de radio, cu zgomot și compresie, codurile se potrivesc cu piesa și ne spun exact secunda. O difuzare se numără o singură dată, chiar dacă o auzim de mai multe ori.

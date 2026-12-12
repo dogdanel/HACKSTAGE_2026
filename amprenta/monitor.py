@@ -8,7 +8,7 @@ Uz:
 """
 from collections import Counter
 from urllib.parse import urlparse, parse_qs
-import argparse, json, os, random, re, subprocess, sys, tempfile, threading, time, urllib.request
+import argparse, hmac, json, os, random, re, secrets, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp, locuri
 import functools, mimetypes
@@ -18,7 +18,6 @@ ROOT = os.path.dirname(fp.HERE)  # radacina repo-ului: google_login.py si studio
 sys.path.insert(0, ROOT)
 import google_login
 
-PORT = 8040
 STUDIO = os.path.join(ROOT, "studio")
 STUDIO_OUT = os.path.realpath(os.path.join(STUDIO, "output"))
 START = re.compile(r"^(\d{1,2}:[0-5]\d|\d{1,4})$")
@@ -83,6 +82,7 @@ class Monitor:
                         st["name"], r["song_id"], t0 - SAME_AIRING_S, t0 - r["offset_s"]))
             note = f"piesa #{r['song_id']} scor {r['score']}"
         self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 1, note))
+        return r
 
     def fail(self, st, t0, e):
         self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 0, str(e)[:120]))
@@ -160,6 +160,8 @@ def state():
 
 
 _LOC = None
+MON, TOKEN, PORT = None, "", 8040
+APP_DIR = os.path.join(fp.HERE, "..", "android", "build")
 
 
 def station_loc(name):
@@ -167,6 +169,8 @@ def station_loc(name):
     global _LOC
     if _LOC is None:
         _LOC = {x["name"].strip(): locuri.locate(x) for x in json.load(open(STATIONS, encoding="utf-8"))} if os.path.exists(STATIONS) else {}
+    if name.endswith(" · Live"):
+        return locuri.LOCATII.get(locuri._norm(name[:-7]).strip())
     return _LOC.get(name)
 
 
@@ -214,9 +218,6 @@ def song_stats(song_id, t_from, t_to):
 
 JOBS = {}   # piese in curs de amprentare, pornite din interfata
 YT = re.compile(r"^https://(www\.|m\.)?(youtube\.com/watch\?v=|youtu\.be/)[\w-]{11}([&?][\w=&%.-]*)?$")
-
-
-MON = None  # monitorul pornit de main(), ca stergerea sa scoata piesa din cautare imediat
 
 
 def delete_song(sid):
@@ -412,6 +413,17 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             return self.wfile.write(body)
+        if self.path in ("/app/version", "/app/amprenta-live.apk"):   # actualizarea aplicatiei de telefon
+            f = os.path.join(APP_DIR, "version.json" if self.path.endswith("version") else "amprenta-live.apk")
+            if not os.path.exists(f):
+                return self.send_error(404, "construieste intai aplicatia: android/build.ps1")
+            body = open(f, "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json" if f.endswith(".json") else "application/vnd.android.package-archive")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return self.wfile.write(body)
         if self.path.startswith("/api/state") or self.path.startswith("/api/song?"):
             if self.path.startswith("/api/song?"):
                 q = parse_qs(urlparse(self.path).query)
@@ -432,7 +444,11 @@ class Handler(SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        if self.path.startswith("/api/listen?"):
+            return self.listen_phone()
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
+        if self.client_address[0] != "127.0.0.1":   # cu --host 0.0.0.0, doar laptopul adauga, sterge si porneste Studio
+            return self.send_error(403, "doar de pe laptop")
         if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send_error(400)
         if self.path == "/api/studio":
@@ -470,8 +486,53 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(202)
         self.end_headers()
 
+    def listen_phone(self):
+        """Mostra de la telefon (WAV, 10-15 s), cu locul in ?loc= si cheia in X-Token. Raspunde cu piesa recunoscuta."""
+        loc = parse_qs(urlparse(self.path).query).get("loc", [""])[0].strip()
+        n = int(self.headers.get("Content-Length") or 0)
+        if not (0 < len(loc) <= 60) or not (8000 < n <= 4_000_000):
+            self.close_connection = True
+            return self.send_error(400, "loc si 8 KB - 4 MB de audio WAV")
+        data = self.rfile.read(n)   # citit inainte de raspuns: altfel Windows rupe conexiunea si telefonul nu vede 403
+        if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
+            return self.send_error(403, "cheie gresita")
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(data)
+        with open(os.path.join(fp.HERE, "data", "ultima_mostra_telefon.wav"), "wb") as g:   # pentru depanare, doar ultima
+            g.write(data)
+        st, t0 = {"name": f"{loc} · Live", "url": "telefon"}, time.time()
+        try:
+            y = fp.decode(f.name)
+            r = MON.check(st, t0, y)
+            song = MON.c.execute("SELECT artist,title FROM songs WHERE id=?", (r["song_id"],)).fetchone() if r and r["song_id"] else None
+            out = {"ok": True, "seconds": round(y.size / fp.SR, 1),
+                   "song": dict(zip(("artist", "title"), song)) if song else None,
+                   "score": r["score"] if song else None, "offset_s": r.get("offset_s") if song else None}
+        except Exception as e:
+            MON.fail(st, t0, e)
+            out = {"ok": False, "error": str(e)[:200]}
+        finally:
+            os.unlink(f.name)
+        body = json.dumps(out, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def log_message(self, *a):
         pass
+
+
+def adb_reverse():
+    """Telefonul legat prin cablu ajunge la laptop pe http://127.0.0.1:<port>. Restartul telefonului sau scoaterea
+    cablului sterg legatura, asa ca o refac la 30 s (fara efect daca nu e adb sau telefon)."""
+    while True:
+        try:
+            subprocess.run(["adb", "reverse", f"tcp:{PORT}", f"tcp:{PORT}"], capture_output=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        time.sleep(30)
 
 
 def main():
@@ -481,10 +542,12 @@ def main():
     ap.add_argument("--parallel", type=int, default=150, help="capturi simultane")
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--port", type=int, default=8040)
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 ca telefonul din aceeasi retea sa poata trimite mostre")
     args = ap.parse_args()
-    global PORT
+    global MON, TOKEN, PORT
     PORT = args.port
-    global MON
+    # cheia pe care o introduci in aplicatia de telefon; fixa daca e setata AMPRENTA_TOKEN, altfel noua la fiecare pornire
+    TOKEN = os.environ.get("AMPRENTA_TOKEN") or secrets.token_hex(3)
     m = MON = Monitor(parallel=args.parallel)
     sts = stations(args.refresh, args.limit)
     if not m.idx:
@@ -495,7 +558,9 @@ def main():
     for st in tv:
         threading.Thread(target=m.listen_tv, args=(st,), daemon=True).start()
     print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, 10 s la fiecare 30 s, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
-    ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
+    threading.Thread(target=adb_reverse, daemon=True).start()
+    print(f"Telefon: adresa http://<IP-ul laptopului>:{args.port}, cheia {TOKEN}" + ("" if args.host != "127.0.0.1" else " (porneste cu --host 0.0.0.0 ca sa fie vizibil in retea)"))
+    ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
