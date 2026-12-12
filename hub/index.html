@@ -11,7 +11,9 @@
 <meta property="og:locale" content="ro_RO">
 <meta property="og:title" content="Hub pentru Artiști">
 <meta property="og:description" content="Un link YouTube. Clipuri verticale, difuzări la radio și TV și părerea fanilor, pentru aceeași piesă.">
-<meta property="og:image" content="media/ugc.jpg">
+<meta property="og:image" content="img/og.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta name="theme-color" content="#0f0f0f">
 <link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +26,7 @@
       "@type": "SoftwareApplication",
       "@id": "#hub",
       "name": "Hub pentru Artiști",
+      "image": "img/logo.png",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows, macOS, Linux, Android (aplicația Amprenta Live)",
       "inLanguage": "ro",
@@ -99,7 +102,7 @@ a { color:inherit; }
 /* bara de sus */
 .top { position:sticky; top:0; z-index:10; background:var(--ground); }
 .top .wrap { height:64px; display:flex; align-items:center; gap:28px; }
-.brand { font:800 18px/1 var(--display); text-transform:uppercase; letter-spacing:.02em; text-decoration:none; white-space:nowrap; }
+.brand { display:inline-flex; align-items:center; gap:10px; font:800 18px/1 var(--display); text-transform:uppercase; letter-spacing:.02em; text-decoration:none; white-space:nowrap; }
 .top nav { display:flex; gap:24px; margin-left:auto; }
 .top nav a { text-decoration:none; color:var(--muted); font-size:15px; transition:color .15s; }
 .top nav a:hover { color:var(--text); }
@@ -265,7 +268,7 @@ footer.end { padding:var(--section) 0 40px; }
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#">Hub pentru Artiști</a>
+    <a class="brand" href="#"><img src="img/logo-mark.png" width="28" height="28" alt="">Hub pentru Artiști</a>
     <nav aria-label="Secțiuni">
       <a href="#studio">Studio</a>
       <a href="#amprenta">Amprenta</a>

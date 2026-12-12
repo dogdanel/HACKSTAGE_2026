@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amprenta · piesele tale la radio și TV, live</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -26,8 +28,8 @@ body { font:400 15px/1.5 var(--body); color:var(--text); -webkit-font-smoothing:
 
 /* bara de sus */
 .top { position:sticky; top:0; z-index:4; height:72px; display:flex; align-items:center; gap:28px; padding:0 var(--edge); background:var(--ground); }
-.brand { display:flex; align-items:center; gap:10px; font:800 20px/1 var(--display); letter-spacing:.02em; text-transform:uppercase; }
-.brand svg { width:28px; height:28px; }
+.brand { display:flex; align-items:center; gap:10px; font:800 20px/1 var(--display); letter-spacing:.02em; text-transform:uppercase; white-space:nowrap; }
+.brand img { width:28px; height:28px; }
 .live { margin-left:auto; color:var(--muted); display:flex; align-items:center; gap:9px; font-size:14px; }
 .live i { width:8px; height:8px; border-radius:50%; background:var(--faint); }
 .live.on i { background:var(--gold); }
@@ -327,8 +329,8 @@ main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
 <header class="top">
   <button class="menu" id="menu" aria-label="Restrânge bara laterală" aria-controls="app" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="brand">
-    <svg viewBox="0 0 26 26" aria-hidden="true"><g stroke="#9a9a9a" stroke-width="1.2"><path d="M4 18 L10 7 M10 7 L15 15 M15 15 L22 5 M15 15 L20 21"/></g><g fill="#b7a985"><circle cx="4" cy="18" r="2.4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="15" r="2.4"/><circle cx="22" cy="5" r="2.4"/><circle cx="20" cy="21" r="2.4"/></g></svg>
-    Amprenta
+    <img src="/img/logo-mark.png" width="28" height="28" alt="">
+    Hub pentru Artiști
   </div>
   <div class="live" id="live"><i></i><span id="live-t">Pornesc monitorul…</span></div>
   <div class="acct" id="acct"><a class="btn quiet" href="/login">Conectează-te cu Google</a></div>

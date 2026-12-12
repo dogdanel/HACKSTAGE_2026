@@ -11,7 +11,7 @@ Vercel singur nu ajunge: funcțiile lui rulează doar cât durează o cerere și
 
 ## 1. Railway (monitorul)
 
-Fișierele sunt gata în repo: `Dockerfile`, `.dockerignore`, `railway.json` (verificare de stare pe `/health`).
+Fișierele sunt gata în repo: `Dockerfile` (Railway îl găsește singur) și `.dockerignore`. Fără `railway.json`: Railway l-a declarat învechit (merge până la 1 dec. 2026), iar înlocuitorul (`.railway/railway.ts`) se generează doar după ce proiectul există (`railway config init`).
 
 1. `railway login`, apoi în rădăcina repo-ului `railway init` (proiect nou) și `railway up`.
    Varianta din interfață: New Project → Deploy from GitHub repo → `dogdanel/HACKSTAGE_2026`, branch `endimion-branch`.
@@ -24,8 +24,9 @@ Fișierele sunt gata în repo: `Dockerfile`, `.dockerignore`, `railway.json` (ve
    - `AMPRENTA_TOKEN`: cheia pe care o scriu telefoanele în aplicație.
    - `PARALLEL` (opțional, implicit 40): câte capturi de radio rulează odată. Mai mic = mai ieftin, mai rar ascultat.
    - `ANTHROPIC_API_KEY` (opțional): pentru descrierile generate de Studio. Pe laptop le face `claude -p`; pe server nu există.
-4. Networking → Generate Domain. Rezultă o adresă `https://<nume>.up.railway.app`.
-5. Verificare: `https://<nume>.up.railway.app/health` răspunde `{"ok": true}`, iar panoul cere parola.
+4. Settings → Deploy → Healthcheck Path: `/health`.
+5. Networking → Generate Domain. Rezultă o adresă `https://<nume>.up.railway.app`.
+6. Verificare: `https://<nume>.up.railway.app/health` răspunde `{"ok": true}`, iar panoul cere parola.
 
 **Telefoanele:** în Amprenta Live, la adrese se scrie `https://<nume>.up.railway.app` (fără port), locul și cheia din `AMPRENTA_TOKEN`.
 
