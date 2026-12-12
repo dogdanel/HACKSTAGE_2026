@@ -687,7 +687,20 @@ def run_studio(url, start, momente=3, data="", upload=None, greutati=None, varia
     studio_job.update(running=False, ok=ok, dir=new[0] if ok and new else None)
 
 
+def last_studio_dir():
+    """Ultimul rezultat Studio de pe disc (pe Railway, in volum): panoul il arata ca exemplu si dupa o repornire."""
+    if not os.path.isdir(STUDIO_OUT):
+        return None
+    dirs = [d for d in os.listdir(STUDIO_OUT) if os.path.isdir(os.path.join(STUDIO_OUT, d))
+            and any(f.endswith(".mp4") for f in os.listdir(os.path.join(STUDIO_OUT, d)))]
+    return max(dirs, key=lambda d: os.path.getmtime(os.path.join(STUDIO_OUT, d))) if dirs else None
+
+
 def studio_state():
+    if studio_job["dir"] is None and studio_job["ok"] is None and not studio_job["running"]:   # dupa pornire: nicio rulare inca
+        last = last_studio_dir()
+        if last:
+            studio_job.update(dir=last, ok=True, url="ultimul rezultat: " + last)
     d = studio_job["dir"]
     folder = os.path.join(STUDIO_OUT, d) if d else None
     files = sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []

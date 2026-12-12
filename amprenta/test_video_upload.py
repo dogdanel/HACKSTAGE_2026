@@ -86,6 +86,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         urllib.request.urlopen(req, timeout=10); raise AssertionError("trebuia 422")
     except urllib.error.HTTPError as e:
         assert e.code == 422 and not monitor.studio_job["running"]
+    # dupa o repornire, panoul arata ultimul rezultat de pe disc (exemplul), nu un Studio gol
+    old_out, monitor.STUDIO_OUT = monitor.STUDIO_OUT, os.path.join(d, "out")
+    for name, t in (("Vechi", 100), ("Nou", 200), ("Fara clipuri", 300)):
+        os.makedirs(os.path.join(monitor.STUDIO_OUT, name))
+        if name != "Fara clipuri":
+            open(os.path.join(monitor.STUDIO_OUT, name, "ugc.mp4"), "wb").close()
+        os.utime(os.path.join(monitor.STUDIO_OUT, name), (t, t))
+    monitor.studio_job.update(running=False, ok=None, dir=None, url=None, log=[])
+    st = monitor.studio_state()
+    assert st["dir"] == "Nou" and st["ok"] and [f["name"] for f in st["files"]] == ["ugc.mp4"], st
+    monitor.STUDIO_OUT = old_out
     srv.shutdown()
     monitor.STUDIO = old_studio
 print("ok")
