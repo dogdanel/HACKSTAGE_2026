@@ -255,6 +255,16 @@ input::placeholder { color:var(--faint); }
 .mom q, #fp-out li { color:var(--muted); }
 #fp-out ul { padding-left:18px; } #fp-out li { margin:6px 0; }
 #fp-out .kpis3 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+/* iconita „!” langa titluri: explicatia apare la hover sau la focus (tastatura) */
+.tip { position:relative; display:inline-grid; place-items:center; flex:none; width:18px; height:18px; margin-right:auto; margin-left:8px;
+  border-radius:50%; border:1.5px solid var(--faint); color:var(--faint); font:700 11px/1 var(--body); cursor:help;
+  text-transform:none; letter-spacing:0; vertical-align:middle; transition:color .15s, border-color .15s; }
+h2 .tip, .p-sec .tip { margin-left:-4px; }
+.tip:hover, .tip:focus-visible { color:var(--gold); border-color:var(--gold); outline:none; }
+.tip::after { content:attr(data-tip); position:absolute; left:50%; top:calc(100% + 8px); z-index:30; width:max-content; max-width:min(280px, 70vw);
+  padding:8px 11px; background:var(--raised); color:var(--text); font:400 13px/1.45 var(--body); text-align:left; text-transform:none;
+  white-space:normal; box-shadow:0 10px 28px rgba(0,0,0,.55); opacity:0; pointer-events:none; transform:translate(-50%, -4px); transition:opacity .15s, transform .15s; }
+.tip:hover::after, .tip:focus::after { opacity:1; transform:translate(-50%, 0); }
 .fp-prog { margin:10px 0 6px; max-width:720px; }
 .fp-pbar { height:10px; background:var(--raised); overflow:hidden; position:relative; }
 .fp-pbar i { position:absolute; inset:0 auto 0 0; width:0; background:var(--gold-fill); transition:width .5s cubic-bezier(.16,1,.3,1); }
@@ -527,7 +537,7 @@ input[type=range]:focus-visible { outline:none; }
     <h3 class="p-sec lv-per">Difuzări radio/TV <select id="lv-per" aria-label="Perioada difuzărilor"><option value="1">ultima oră</option><option value="6">ultimele 6 ore</option>
       <option value="24" selected>ultima zi</option><option value="168">ultima săptămână</option><option value="720">ultima lună</option></select></h3>
     <div id="lv-plays"></div>
-    <h3 class="p-sec">Zone fierbinți <small>unde dau oamenii replay (Cele mai redate, de pe YouTube)</small></h3>
+    <h3 class="p-sec">Zone fierbinți<span class="tip" tabindex="0" role="note" aria-label="Unde dau oamenii replay (Cele mai redate, de pe YouTube)" data-tip="Unde dau oamenii replay (Cele mai redate, de pe YouTube)">!</span></h3>
     <svg class="heat" id="lv-heat" viewBox="0 0 1000 140" preserveAspectRatio="none" role="img" aria-label="Cât de des e reascultată fiecare parte a clipului"></svg>
     <div class="heat-ax num" id="lv-ax"></div>
     <p id="lv-peak"></p>
@@ -548,9 +558,9 @@ input[type=range]:focus-visible { outline:none; }
       <a class="btn" id="fisa-html" target="_blank" rel="noopener">Fișa de tipărit</a><a class="btn quiet" id="fisa-csv" download>Fișa CSV</a></div>
   </div>
   </section>
-  <section class="card" aria-labelledby="h-cap"><h2 id="h-cap">Ultima captură <small>radio / TV</small></h2><div id="cap"></div></section>
+  <section class="card" aria-labelledby="h-cap"><h2 id="h-cap">Ultima captură<span class="tip" tabindex="0" role="note" aria-label="Radio / TV" data-tip="Radio / TV">!</span></h2><div id="cap"></div></section>
   <section class="card" id="feed" aria-labelledby="h-feed">
-    <h2 id="h-feed">Difuzări găsite <small>cele mai noi sus</small></h2>
+    <h2 id="h-feed">Difuzări găsite<span class="tip" tabindex="0" role="note" aria-label="Cele mai noi sus" data-tip="Cele mai noi sus">!</span></h2>
     <ol aria-live="polite"></ol>
     <p class="empty" id="feed-empty">Încă nicio difuzare. <b>Posturile de radio sunt ascultate pe rând, câte 10 s fiecare</b>, canalele TV continuu, iar mostra se compară cu amprentele pieselor.</p>
   </section>
@@ -564,20 +574,20 @@ input[type=range]:focus-visible { outline:none; }
     <div><b class="num" id="demo-st">0</b><small>posturi</small></div>
     <div><b class="num" id="demo-best">–</b><small>cea mai bună zi</small></div>
   </div>
-  <h3 class="p-sec">Difuzări pe zile <small>de acum o lună până azi</small></h3>
+  <h3 class="p-sec">Difuzări pe zile<span class="tip" tabindex="0" role="note" aria-label="De acum o lună până azi" data-tip="De acum o lună până azi">!</span></h3>
   <svg class="chart" id="demo-chart" role="img" aria-label="Difuzări pe zile în ultima lună"></svg>
   <div class="demo-grid">
-    <div><h3 class="p-sec">Unde s-a auzit <small>mărimea punctului = difuzări</small></h3>
+    <div><h3 class="p-sec">Unde s-a auzit<span class="tip" tabindex="0" role="note" aria-label="Mărimea punctului = difuzări" data-tip="Mărimea punctului = difuzări">!</span></h3>
       <svg class="map" id="demo-map" role="img" aria-label="Harta posturilor care au difuzat piesa în ultima lună"></svg><p class="map-note" id="demo-national"></p></div>
-    <div><h3 class="p-sec">Posturile <small>după numărul de difuzări</small></h3><ol class="ranks" id="demo-ranks"></ol></div>
+    <div><h3 class="p-sec">Posturile<span class="tip" tabindex="0" role="note" aria-label="După numărul de difuzări" data-tip="După numărul de difuzări">!</span></h3><ol class="ranks" id="demo-ranks"></ol></div>
   </div>
-  <h3 class="p-sec" style="margin-top:26px">Ultimele difuzări <small>cele mai noi sus</small></h3>
+  <h3 class="p-sec" style="margin-top:26px">Ultimele difuzări<span class="tip" tabindex="0" role="note" aria-label="Cele mai noi sus" data-tip="Cele mai noi sus">!</span></h3>
   <ol class="ranks" id="demo-plays"></ol>
 </section>
 </div>
 <div class="view" data-view="piese" hidden>
 <section class="songs-wrap block" aria-labelledby="h-songs">
-  <h2 id="h-songs">Piese urmărite <small>Apasă pe o piesă pentru posturi, perioade și trend</small></h2>
+  <h2 id="h-songs">Piese urmărite<span class="tip" tabindex="0" role="note" aria-label="Apasă pe o piesă pentru posturi, perioade și trend" data-tip="Apasă pe o piesă pentru posturi, perioade și trend">!</span></h2>
   <pre id="joblog" aria-live="polite" aria-label="Jurnal live al pieselor care se adauga" hidden></pre>
   <div id="songs"></div>
   <p class="legend">Cifra din colț: difuzări în ultimele 24 de ore, aurie când piesa s-a auzit în ultimele 2 ore. Linia de sub titlu: ultimele 2 ore, fiecare semn auriu e o difuzare.</p>
@@ -585,7 +595,7 @@ input[type=range]:focus-visible { outline:none; }
 </div>
 <div class="view" data-view="studio" hidden>
 <section class="block" aria-labelledby="h-studio">
-  <h2 id="h-studio">Studio de conținut <small>clipuri UGC din hook și din alte momente ale piesei</small></h2>
+  <h2 id="h-studio">Studio de conținut<span class="tip" tabindex="0" role="note" aria-label="Clipuri UGC din hook și din alte momente ale piesei" data-tip="Clipuri UGC din hook și din alte momente ale piesei">!</span></h2>
   <form class="studio-form" id="st-form">
     <label>Link YouTube<input name="url" placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
     <label>Refrenul începe la<input name="start" placeholder="opțional, ex. 1:43" autocomplete="off"></label>
@@ -617,7 +627,7 @@ input[type=range]:focus-visible { outline:none; }
     <div class="steps" id="st-steps" aria-hidden="true"></div></div>
   <pre id="st-log" hidden></pre>
   <section id="st-teaser" aria-labelledby="h-teaser" hidden>
-    <h3 id="h-teaser" class="p-sec">Teaser din copertă <small>hook-ul peste copertă, apoi cartonașul de final pe care îl editezi aici</small></h3>
+    <h3 id="h-teaser" class="p-sec">Teaser din copertă<span class="tip" tabindex="0" role="note" aria-label="Hook-ul peste copertă, apoi cartonașul de final pe care îl editezi aici" data-tip="Hook-ul peste copertă, apoi cartonașul de final pe care îl editezi aici">!</span></h3>
     <div id="st-editor"></div>
     <div class="row"><button type="button" class="btn" id="st-export">Exportă teaserul</button>
       <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="st-auto" checked style="margin:0"> Exportă singur după fiecare modificare</label>
@@ -630,7 +640,7 @@ input[type=range]:focus-visible { outline:none; }
 </div>
 <div class="view" data-view="lansare" hidden>
 <section class="block" aria-labelledby="h-rel">
-  <h2 id="h-rel">Lansare <small>calendar invers, checklist și smart link cu pre-save</small></h2>
+  <h2 id="h-rel">Lansare<span class="tip" tabindex="0" role="note" aria-label="Calendar invers, checklist și smart link cu pre-save" data-tip="Calendar invers, checklist și smart link cu pre-save">!</span></h2>
   <form class="studio-form rel-form" id="rel-new">
     <label>Titlul piesei<input name="title" required maxlength="120" autocomplete="off"></label>
     <label>Ziua lansării<input name="date" type="date" required style="color-scheme:dark"></label>
@@ -643,7 +653,7 @@ input[type=range]:focus-visible { outline:none; }
 </div>
 <div class="view" data-view="fani" hidden>
 <section class="block" aria-labelledby="h-fani">
-  <h2 id="h-fani">Fani <small>ce spun comentariile de pe YouTube, pe momente din piesă</small></h2>
+  <h2 id="h-fani">Fani<span class="tip" tabindex="0" role="note" aria-label="Ce spun comentariile de pe YouTube, pe momente din piesă" data-tip="Ce spun comentariile de pe YouTube, pe momente din piesă">!</span></h2>
   <form class="studio-form fp-form" id="fp-form">
     <label>Link YouTube<input name="url" required placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
     <button class="btn" id="fp-go">Analizează</button>
@@ -702,10 +712,10 @@ input[type=range]:focus-visible { outline:none; }
     </div>
     <h3 class="p-sec">Difuzări în timp <small id="p-bucket"></small></h3>
     <svg class="chart" id="p-chart" role="img" aria-label="Difuzări pe intervale"></svg>
-    <h3 class="p-sec" style="margin-top:26px">Unde s-a auzit <small>mărimea punctului = difuzări</small></h3>
+    <h3 class="p-sec" style="margin-top:26px">Unde s-a auzit<span class="tip" tabindex="0" role="note" aria-label="Mărimea punctului = difuzări" data-tip="Mărimea punctului = difuzări">!</span></h3>
     <svg class="map" id="p-map" role="img" aria-label="Harta posturilor care au difuzat piesa"></svg>
     <p class="map-note" id="p-national"></p>
-    <h3 class="p-sec" style="margin-top:26px">Posturile, după numărul de difuzări <small>față de perioada anterioară</small></h3>
+    <h3 class="p-sec" style="margin-top:26px">Posturile, după numărul de difuzări<span class="tip" tabindex="0" role="note" aria-label="Față de perioada anterioară" data-tip="Față de perioada anterioară">!</span></h3>
     <ol class="ranks" id="p-ranks"></ol>
     <div class="exp" style="margin-top:20px"><span>Raport pentru perioada aleasă:</span><a class="btn" id="p-exp-sum" download>Rezumat CSV</a><a class="btn quiet" id="p-exp-all" download>Difuzări CSV</a></div>
     <p class="empty" id="p-empty" hidden>Niciun post n-a difuzat piesa în perioada aleasă. Alege o perioadă mai lungă sau altă zi.</p>
@@ -831,7 +841,7 @@ function renderGrid(s, per) {
     $("songs").innerHTML = s.songs.map(x => `
       <div class="tile" data-id="${x.id}" role="button" tabindex="0" aria-label="${esc(x.title)} de ${esc(x.artist)}: deschide statisticile">
         <img class="cover" src="${cover(x)}" alt="" loading="lazy">
-        <span class="count num" aria-label="difuzări în ultimele 24 de ore">0</span>
+        <span class="count num" aria-label="Difuzări în ultimele 24 de ore">0</span>
         <div class="info"><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)}</div><div class="scan" aria-live="polite"></div>
           <div class="d num" data-yt="${esc(x.yt || "")}">${x.yt ? details(x.yt) : ""}</div><div class="lane"></div>
           <div style="display:flex; gap:6px">${x.yt ? `<button class="btn st-btn" data-studio="${esc(x.yt)}">Studio</button><button class="btn quiet st-btn" data-fani="${esc(x.yt)}">Fani</button>` : ""}
@@ -1559,22 +1569,22 @@ function renderFans(d, vid) {
   $("fp-out").innerHTML = `<div>
       <div class="kpis3"><div>Comentarii verificate<b class="num">${d.analyzed.toLocaleString("ro-RO")} <small style="font-size:15px;color:var(--muted)">din ${(d.total || d.analyzed).toLocaleString("ro-RO")} (${Math.min(100, Math.round(100 * d.analyzed / Math.max(1, d.total || d.analyzed)))}%)</small></b></div><div>Le-a plăcut<b class="num">${d.liked_pct}%</b></div>
         <div>Critici<b class="num">${d.disliked_pct}%</b></div><div>Întrebări<b class="num">${d.comments.filter(c => c.question).length}</b></div></div></div>
-    ${tl.length > 1 ? `<h3>Când au comentat <small class="legend">pe zile, din ${esc(tl[0].day)} până în ${esc(tl[tl.length - 1].day)}; auriu = pozitive, roșu = critice (date aproximative de la YouTube)</small></h3>
+    ${tl.length > 1 ? `<h3>Când au comentat<span class="tip" tabindex="0" role="note" aria-label="Pe zile, din ${esc(tl[0].day)} până în ${esc(tl[tl.length - 1].day)}; auriu = pozitive, roșu = critice (date aproximative de la YouTube)" data-tip="Pe zile, din ${esc(tl[0].day)} până în ${esc(tl[tl.length - 1].day)}; auriu = pozitive, roșu = critice (date aproximative de la YouTube)">!</span></h3>
       <svg class="fp-tl" viewBox="0 0 1000 120" preserveAspectRatio="none" role="img" aria-label="Comentarii pe zile">${tl.map((x, i) => {
         const h = 116 * x.n / tlTop, hp = 116 * x.pos / tlTop, hn = 116 * x.neg / tlTop, X = (i * bw + bw * .1).toFixed(1), w = (bw * .8).toFixed(1);
         return `<g><title>${esc(x.day)}: ${x.n} comentarii, ${x.pos} pozitive, ${x.neg} critice</title><rect x="${X}" y="${120 - h}" width="${w}" height="${h}" style="fill:var(--raised)"/>
           <rect x="${X}" y="${120 - hp}" width="${w}" height="${hp}" style="fill:var(--gold-fill)"/><rect x="${X}" y="${120 - hp - hn}" width="${w}" height="${hn}" style="fill:var(--negative)"/></g>`; }).join("")}</svg>` : ""}
-    <h3>Momente din piesă pomenite în comentarii <small class="legend">apasă pe minut ca să asculți</small></h3>${d.moments.length ? d.moments.map(m => `<div class="mom"><button type="button" class="play num" data-t="${m.start}">▶ ${esc(m.label)}</button><div>${m.mentions} mențiuni · ${m.liked} pozitive · ${m.disliked} critice
+    <h3>Momente din piesă pomenite în comentarii<span class="tip" tabindex="0" role="note" aria-label="Apasă pe minut ca să asculți" data-tip="Apasă pe minut ca să asculți">!</span></h3>${d.moments.length ? d.moments.map(m => `<div class="mom"><button type="button" class="play num" data-t="${m.start}">▶ ${esc(m.label)}</button><div>${m.mentions} mențiuni · ${m.liked} pozitive · ${m.disliked} critice
       <div class="bar" style="width:${100 * m.mentions / top}%"><i style="flex:${m.liked}"></i><span style="flex:${m.mentions - m.liked - m.disliked}"></span><u style="flex:${m.disliked}"></u></div>${m.examples[0] ? `<q>${esc(m.examples[0].text)}</q>` : ""}</div></div>`).join("") : `<p class="legend">Nimeni nu a scris un minut din piesă (ex. 1:23) în comentarii.</p>`}
     <div class="fp-2" style="margin-top:22px">
       <div><h3>Ce îți cer fanii</h3>${d.requests.map(([k, n]) => `<div class="req"><span>${esc(k)}</span><div class="bar" style="width:${100 * n / reqTop}%;${n ? "" : "opacity:.25;width:4px"}"></div><b class="num">${n}</b></div>`).join("")}
         <p class="legend" style="margin-top:8px">Apasă pe un filtru de mai jos ca să vezi comentariile.</p></div>
       <div><h3>Despre ce vorbesc</h3><div class="words">${d.words.map(([w, n]) => `<span style="font-size:${13 + 9 * n / wTop}px">${esc(w)}<small>${n}</small></span>`).join("") || "<span>—</span>"}</div>
         <div class="emo" aria-label="Emoji folosite cel mai des">${d.emoji.map(([e]) => esc(e)).join("")}</div></div>
-      <div><h3>Unde sunt fanii <small class="legend">orașe pomenite în comentarii</small></h3>${d.cities.length ? `<svg class="map" id="fp-map" role="img" aria-label="Orașele pomenite de fani"></svg><p class="map-note" id="fp-national"></p>` : `<p class="legend">Niciun oraș din România pomenit în comentarii.</p>`}</div>
-      <div><h3>Superfani <small class="legend">aprecieri adunate pe comentariile lor</small></h3><ul class="fans">${d.superfans.map(f => `<li><b>${esc(f.author)}</b> · ${f.comments} ${f.comments === 1 ? "comentariu" : "comentarii"} · ${f.likes} like<br><q>${esc(f.best)}</q></li>`).join("") || "<li>—</li>"}</ul></div>
+      <div><h3>Unde sunt fanii<span class="tip" tabindex="0" role="note" aria-label="Orașe pomenite în comentarii" data-tip="Orașe pomenite în comentarii">!</span></h3>${d.cities.length ? `<svg class="map" id="fp-map" role="img" aria-label="Orașele pomenite de fani"></svg><p class="map-note" id="fp-national"></p>` : `<p class="legend">Niciun oraș din România pomenit în comentarii.</p>`}</div>
+      <div><h3>Superfani<span class="tip" tabindex="0" role="note" aria-label="Aprecieri adunate pe comentariile lor" data-tip="Aprecieri adunate pe comentariile lor">!</span></h3><ul class="fans">${d.superfans.map(f => `<li><b>${esc(f.author)}</b> · ${f.comments} ${f.comments === 1 ? "comentariu" : "comentarii"} · ${f.likes} like<br><q>${esc(f.best)}</q></li>`).join("") || "<li>—</li>"}</ul></div>
     </div>
-    <h3>Întrebări la care merită să răspunzi <small class="legend">„copiază răspunsul” îl pune în clipboard; îl lipești pe YouTube</small></h3>
+    <h3>Întrebări la care merită să răspunzi<span class="tip" tabindex="0" role="note" aria-label="„copiază răspunsul” îl pune în clipboard; îl lipești pe YouTube" data-tip="„copiază răspunsul” îl pune în clipboard; îl lipești pe YouTube">!</span></h3>
     <ul>${d.questions.map(c => li(c).replace("</small></li>", ` · <button type="button" class="fp-reply" data-reply="${esc(REPLY[c.asks[0]] || "Mulțumesc mult pentru mesaj ❤️")}">copiază răspunsul</button></small></li>`)).join("") || "<li>Nicio întrebare.</li>"}</ul>
     <div class="fp-2"><div><h3>Cele mai apreciate laude</h3><ul>${d.loved_comments.map(li).join("") || "<li>—</li>"}</ul></div>
       <div><h3>Cele mai apreciate critici</h3><ul>${d.critical_comments.map(li).join("") || "<li>—</li>"}</ul></div></div>
