@@ -1,0 +1,9 @@
+# audio si baze locale: nu urca muzica sau date in repo-ul public
+ugc-test/
+amprenta/data/
+amprenta/static/fp/
+*.wav
+*.mp3
+*.m4a
+*.mp4
+__pycache__/

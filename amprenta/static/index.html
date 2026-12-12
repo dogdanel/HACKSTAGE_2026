@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amprenta: piesele tale la radio, live</title>
+<style>
+  :root { --bg:#0e0f13; --panel:#171920; --line:#262934; --text:#e9e9ee; --dim:#8b8e9c; --hit:#ff465a; --ok:#3ccf8e; --err:#5a5e6e; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--text); font:14px/1.45 system-ui, "Segoe UI", sans-serif; padding:24px; }
+  header { display:flex; align-items:baseline; gap:16px; margin-bottom:20px; }
+  h1 { font-size:22px; font-weight:650; }
+  .kpi { color:var(--dim); }
+  .kpi b { color:var(--text); font-variant-numeric:tabular-nums; }
+  main { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:20px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin-bottom:12px; font-weight:600; }
+  .song { display:grid; grid-template-columns:1fr auto; gap:4px 12px; padding:12px 0; border-top:1px solid var(--line); }
+  .song:first-of-type { border-top:0; padding-top:0; }
+  .song img { grid-column:1/-1; width:100%; height:90px; object-fit:cover; border-radius:6px; background:#000; }
+  .song .t { font-weight:600; }
+  .song .a { color:var(--dim); }
+  .song .n { text-align:right; font-variant-numeric:tabular-nums; }
+  .song .n b { font-size:22px; color:var(--hit); display:block; line-height:1; }
+  .song.flash img { outline:2px solid var(--hit); }
+  #feed li { list-style:none; padding:8px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:64px 1fr; gap:8px; }
+  #feed li:first-child { border-top:0; }
+  #feed time { color:var(--dim); font-variant-numeric:tabular-nums; }
+  #feed small { color:var(--dim); display:block; }
+  #feed ul { padding:0; }
+  .grid { display:flex; flex-wrap:wrap; gap:6px; }
+  .st { font-size:12px; padding:3px 8px; border-radius:999px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; }
+  .st.ok::before, .st.err::before, .st.hit::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; vertical-align:1px; }
+  .st.ok::before { background:var(--ok); }
+  .st.err::before { background:var(--err); }
+  .st.hit { color:var(--text); border-color:var(--hit); }
+  .st.hit::before { background:var(--hit); }
+  .side { display:grid; gap:20px; align-content:start; }
+  .empty { color:var(--dim); }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Amprenta</h1>
+  <span class="kpi"><b id="k-st">0</b> posturi ascultate · <b id="k-ok">0</b> online · <b id="k-pl">0</b> difuzări găsite</span>
+</header>
+<main>
+  <section>
+    <h2>Piese urmărite și amprenta lor</h2>
+    <div id="songs"><p class="empty">Nicio piesă amprentată încă.</p></div>
+  </section>
+  <div class="side">
+    <section id="feed"><h2>Difuzări detectate</h2><ul></ul><p class="empty">Încă nimic. Fiecare post e ascultat 10 s la fiecare 30 s.</p></section>
+    <section><h2>Posturi</h2><div class="grid" id="stations"></div></section>
+  </div>
+</main>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hhmm = ts => new Date(ts * 1000).toLocaleTimeString("ro-RO", {hour:"2-digit", minute:"2-digit"});
+let lastTop = 0;
+
+async function tick() {
+  const s = await (await fetch("/api/state")).json();
+  const byId = Object.fromEntries(s.songs.map(x => [x.id, x]));
+  const fresh = new Set(s.detections.filter(d => d.ts > lastTop).map(d => d.song_id));
+  if (s.detections.length) lastTop = s.detections[0].ts;
+
+  document.getElementById("songs").innerHTML = s.songs.length ? s.songs.map(x => `
+    <div class="song${fresh.has(x.id) && lastTop ? " flash" : ""}">
+      <img src="/fp/${x.id}.png" alt="Amprenta piesei ${esc(x.title)}: spectrogramă cu vârfurile folosite la recunoaștere">
+      <div><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)}</div></div>
+      <div class="n"><b>${x.plays}</b>difuzări · ${x.stations} posturi</div>
+    </div>`).join("") : '<p class="empty">Nicio piesă amprentată încă.</p>';
+
+  const feed = document.querySelector("#feed ul");
+  feed.innerHTML = s.detections.map(d => {
+    const x = byId[d.song_id] || {title:"?", artist:""};
+    return `<li><time>${hhmm(d.ts)}</time><div>${esc(x.artist)} · ${esc(x.title)}<small>${esc(d.station)} · la ${d.offset_s} s în piesă · scor ${d.score}</small></div></li>`;
+  }).join("");
+  document.querySelector("#feed .empty").hidden = s.detections.length > 0;
+
+  const recent = new Set(s.detections.filter(d => s.now - d.ts < 600).map(d => d.station));
+  document.getElementById("stations").innerHTML = s.stations.map(st =>
+    `<span class="st ${recent.has(st.name) ? "hit" : st.ok ? "ok" : "err"}" title="${esc(st.note || "ok")}">${esc(st.name)}</span>`).join("");
+
+  document.getElementById("k-st").textContent = s.stations.length;
+  document.getElementById("k-ok").textContent = s.stations.filter(x => x.ok).length;
+  document.getElementById("k-pl").textContent = s.detections.length;
+}
+tick(); setInterval(() => tick().catch(() => {}), 3000);
+</script>
+</body>
+</html>
