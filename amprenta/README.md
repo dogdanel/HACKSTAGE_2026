@@ -72,3 +72,7 @@ Audio-ul descărcat pentru amprentare se șterge imediat. În bază rămân doar
 - Un post care accelerează piesele cu 2-3% (unele o fac) mută frecvențele și scade scorul. Netestat.
 - Cu toate cele ~900 de posturi pornesc ~900 de procese ffmpeg la fiecare 30 s, cu ~40 Mbps de trafic (o treime din timp pe fiecare stream). Pe laptop rămâi la câteva sute.
 - O piesă ascultată 10 s din 30 poate fi ratată doar dacă toate mostrele ei cad pe vorbă sau reclame. La o piesă de 3 minute sunt ~6 mostre.
+
+## Amprentele din repo
+
+`amprente/amprente.json` (piesele) și `amprente/amprente.npz` (533.929 hash-uri) conțin cele 20 de piese deja amprentate; imaginile lor sunt în `static/fp/`. Nu conțin audio: din hash-uri nu se poate reface sunetul. Pe un laptop nou, prima pornire a lui `monitor.py` le importă singură în baza locală. După ce adaugi piese: `python fp.py export`, apoi commit.

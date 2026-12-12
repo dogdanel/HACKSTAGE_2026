@@ -5,7 +5,7 @@ Uz:
   python fp.py match <fisier|url_stream> [--seconds 10]            cauta piesa in baza
   python fp.py list
 """
-import argparse, os, sqlite3, subprocess, sys, tempfile, glob
+import argparse, json, os, sqlite3, subprocess, sys, tempfile, glob
 from collections import Counter, defaultdict
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view as win
@@ -113,7 +113,33 @@ def db(path=None):
       CREATE INDEX IF NOT EXISTS ix_det ON detections(station, song_id, ts);
       CREATE TABLE IF NOT EXISTS station_status(station TEXT PRIMARY KEY, url TEXT, ts REAL, ok INT, note TEXT);
     """)
+    if path == DB and not c.execute("SELECT 1 FROM songs LIMIT 1").fetchone() and os.path.exists(SHARED + ".npz"):
+        import_shared(c)   # baza noua (alt laptop din echipa): ia amprentele urcate in repo
     return c
+
+
+# ---------- amprentele din repo (fara audio: doar hash-uri si metadate) ----------
+SHARED = os.path.join(HERE, "amprente", "amprente")
+
+
+def export_shared(c):
+    os.makedirs(os.path.dirname(SHARED), exist_ok=True)
+    songs = [dict(zip(("id", "artist", "title", "source", "seconds", "n_hashes"), r)) for r in c.execute("SELECT * FROM songs ORDER BY id")]
+    with open(SHARED + ".json", "w", encoding="utf-8") as f:
+        json.dump(songs, f, ensure_ascii=False, indent=1)
+    h = np.array(c.execute("SELECT hash, song_id, t FROM hashes").fetchall(), dtype=np.int64)
+    np.savez_compressed(SHARED + ".npz", hash=h[:, 0], song_id=h[:, 1].astype(np.int32), t=h[:, 2].astype(np.int32))
+    return len(songs), len(h)
+
+
+def import_shared(c):
+    with open(SHARED + ".json", encoding="utf-8") as f:
+        songs = json.load(f)
+    z = np.load(SHARED + ".npz")
+    with c:
+        c.executemany("INSERT OR IGNORE INTO songs VALUES (:id,:artist,:title,:source,:seconds,:n_hashes)", songs)
+        c.executemany("INSERT INTO hashes VALUES (?,?,?)", zip(z["hash"].tolist(), z["song_id"].tolist(), z["t"].tolist()))
+    return len(songs), len(z["hash"])
 
 
 def load_index(c):
@@ -190,7 +216,11 @@ def main():
     a = sub.add_parser("add"); a.add_argument("src"); a.add_argument("--artist", required=True); a.add_argument("--title", required=True)
     m = sub.add_parser("match"); m.add_argument("src"); m.add_argument("--seconds", type=float, default=10)
     sub.add_parser("list")
+    sub.add_parser("export", help="scrie amprentele in amprente/ (pentru repo)")
     args = ap.parse_args()
+    if args.cmd == "export":
+        print("exportat: %d piese, %d hash-uri" % export_shared(db()))
+        return
     if args.cmd == "add":
         add(args.src, args.artist, args.title)
     elif args.cmd == "match":
