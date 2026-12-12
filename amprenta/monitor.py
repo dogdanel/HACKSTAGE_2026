@@ -508,6 +508,67 @@ def studio_state():
             "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files]}
 
 
+fan_job = {"running": False, "url": None, "msg": "", "pct": 0, "total": None, "result": None, "error": None, "since": None}
+fan_lock = threading.Lock()
+
+
+def fan_state():
+    """Rezultatul (mare) doar la final; in timpul analizei pagina cere starea de doua ori pe secunda."""
+    return {k: v for k, v in fan_job.items() if k != "result" or not fan_job["running"]}
+
+
+def fan_progress(m):
+    """Mesajele yt-dlp -> pas + procent pentru bara din pagina Fani."""
+    j, cap = fan_job, fanpulse.MAX_COMMENTS if isinstance(fanpulse.MAX_COMMENTS, int) else 10**9
+    t, n = re.search(r"Downloading ~(\d+) comments", m), re.search(r"\((\d+)/~(\d+)\)", m)
+    if m == "RETRY":
+        j.update(msg="YouTube a refuzat cererea; reîncerc în câteva secunde")
+    elif t:
+        j.update(total=min(int(t.group(1)), cap), yt_total=int(t.group(1)), pct=20, msg=f"Clipul are ~{int(t.group(1))} comentarii; le iau pe toate")
+    elif n:
+        tot = j["total"] or min(int(n.group(2)), cap)
+        k = min(int(n.group(1)), tot)
+        j.update(pct=max(j["pct"], 20 + round(72 * k / max(tot, 1))), msg=f"Descarc comentariile: {k} din ~{tot} ({round(100 * k / max(tot, 1))}%)")
+    elif "comment section" in m:
+        j.update(pct=18, msg="Deschid secțiunea de comentarii")
+    elif "JS challenges" in m:
+        j.update(pct=max(j["pct"], 12), msg="Trec de verificarea YouTube")
+    elif ": Downloading" in m and j["pct"] < 15:
+        j.update(pct=j["pct"] + 2, msg="Citesc clipul de pe YouTube")
+
+
+def run_fan(url):
+    pause("fanpulse", True)   # comentariile vin tot de pe YouTube, ca la Studio
+    try:
+        info = fanpulse.fetch(url, fan_progress)
+        pause("fanpulse", False)
+        fan_job.update(pct=95, msg="Analizez tonul, cererile, orașele și superfanii")
+        r = fan_cities(fanpulse.analyze_info(info))
+        r["total"] = max(fan_job.get("yt_total") or 0, r["analyzed"])   # yt-dlp pune in comment_count doar cate a primit
+        fan_job.update(result=r, msg="Gata", pct=100)
+    except Exception as e:   # video privat, comentarii oprite, retea
+        fan_job.update(error=re.sub(r"\x1b\[[\d;]*m", "", str(e))[:300], msg="Eroare")
+    finally:
+        pause("fanpulse", False)
+        fan_job["running"] = False
+
+
+def fan_cities(r):
+    """Orasele pomenite in comentarii ("vino la Cluj!"), cu coordonatele de pe harta posturilor."""
+    n = Counter()
+    for c in r["comments"]:
+        t = locuri._norm(c["text"])
+        n.update({k for rx, k in locuri._RE if rx.search(t)})
+    seen = {}
+    for k, cnt in n.most_common():   # "bucharest" si "bucuresti" sunt acelasi punct
+        loc = locuri.ORASE[k]
+        if loc in seen:
+            seen[loc]["plays"] += cnt
+        else:
+            seen[loc] = {"station": k.title(), "plays": cnt, "loc": list(loc)}
+    return {**r, "cities": sorted(seen.values(), key=lambda x: -x["plays"])}
+
+
 RELEASES = os.path.join(fp.HERE, "data", "lansari.json")   # in data/, ignorat de git: tine si emailurile fanilor
 rel_lock = threading.Lock()
 
@@ -676,13 +737,14 @@ class Handler(SimpleHTTPRequestHandler):
             url = parse_qs(u.query).get("url", [""])[0].strip()
             if not YT.match(url):
                 return self.send_error(422)
-            pause("fanpulse", True)   # comentariile vin tot de pe YouTube, ca la Studio
-            try:
-                return self.send_json(200, fanpulse.analyze(url))
-            except Exception as e:   # video privat, comentarii oprite, retea
-                return self.send_json(502, {"error": str(e)[:300]})
-            finally:
-                pause("fanpulse", False)
+            with fan_lock:   # o analiza odata; pagina urmareste progresul la /api/fanpulse/status
+                if fan_job["running"]:
+                    return self.send_json(409, fan_state())
+                fan_job.update(running=True, url=url, msg="Pornesc", pct=2, total=None, yt_total=None, result=None, error=None, since=time.time())
+            threading.Thread(target=run_fan, args=(url,), daemon=True).start()
+            return self.send_json(202, fan_state())
+        if u.path == "/api/fanpulse/status" and self.trusted():
+            return self.send_json(200, fan_state())
         if u.path == "/studio-editor/endcard.js":   # editorul cartonasului sta in studio/editor/, langa codul Studio
             body = open(os.path.join(STUDIO, "editor", "endcard.js"), "rb").read()
             self.send_response(200)

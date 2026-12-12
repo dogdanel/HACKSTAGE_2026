@@ -226,6 +226,58 @@ input::placeholder { color:var(--faint); }
 .mom .bar i { background:var(--gold-fill); } .mom .bar u { background:var(--negative); }
 .mom q, #fp-out li { color:var(--muted); }
 #fp-out ul { padding-left:18px; } #fp-out li { margin:6px 0; }
+#fp-out .kpis3 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+.fp-prog { margin:10px 0 6px; max-width:720px; }
+.fp-pbar { height:10px; background:var(--raised); overflow:hidden; position:relative; }
+.fp-pbar i { position:absolute; inset:0 auto 0 0; width:0; background:var(--gold-fill); transition:width .5s cubic-bezier(.16,1,.3,1); }
+.fp-pbar i::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation:shine 1.4s linear infinite; }
+@keyframes shine { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .fp-pbar i::after { animation:none; } }
+.fp-prog p { margin:8px 0 4px; color:var(--muted); }
+.fp-prog p b { color:var(--text); font-weight:500; }
+.fp-steps { display:flex; gap:18px; list-style:none; padding:0; margin:0; font-size:13px; color:var(--faint); flex-wrap:wrap; }
+.fp-steps li::before { content:"○ "; }
+.fp-steps li.on { color:var(--gold); } .fp-steps li.on::before { content:"◉ "; }
+.fp-steps li.done { color:var(--muted); } .fp-steps li.done::before { content:"✓ "; }
+.fp-mini { position:fixed; right:18px; bottom:18px; z-index:8; width:300px; background:#000; box-shadow:0 12px 40px rgba(0,0,0,.6);
+  transition:opacity .6s ease, transform .3s ease; }
+.fp-mini.idle { opacity:.28; }
+.fp-mini:hover, .fp-mini:focus-within { opacity:1; }
+.fp-mini-bar { display:flex; justify-content:space-between; align-items:center; height:26px; padding:0 4px 0 10px; font-size:12px; color:var(--muted); background:var(--surface); }
+.fp-mini-bar button { background:none; border:0; color:var(--muted); font-size:18px; width:26px; height:26px; cursor:pointer; }
+.fp-mini iframe { width:100%; aspect-ratio:16/9; border:0; display:block; }
+@media (max-width:640px) { .fp-mini { width:190px; right:10px; bottom:74px; } }
+.fp-tl { width:100%; height:120px; display:block; }
+.fp-tl rect { shape-rendering:crispEdges; }
+.fp-reply { background:none; border:0; color:var(--gold); cursor:pointer; padding:0; font:inherit; }
+.fp-top { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:var(--gap); align-items:start; margin-top:14px; }
+.fp-top .kpis3 { margin-top:0; grid-template-columns:repeat(2, minmax(0,1fr)) !important; }
+.fp-player { width:100%; aspect-ratio:16/9; border:0; background:#000; display:block; }
+.fp-2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:var(--gap); }
+.fp-2 > div { background:var(--surface); padding:16px 18px; min-width:0; }
+.fp-2 h3 { margin-top:0 !important; }
+.mom .play { background:none; border:0; color:var(--gold); font:inherit; cursor:pointer; padding:0; text-align:left; }
+.mom .play:hover { text-decoration:underline; }
+.req { display:grid; grid-template-columns:minmax(0,150px) 1fr 34px; gap:10px; align-items:center; padding:6px 0; font-size:14px; }
+.req .bar { height:8px; background:var(--gold-fill); transform-origin:0 50%; }
+.req b { text-align:right; }
+.words { display:flex; flex-wrap:wrap; gap:6px; align-items:baseline; }
+.words span { background:var(--raised); padding:4px 10px; color:var(--text); }
+.words small { color:var(--faint); margin-left:4px; }
+.emo { font-size:22px; margin-top:10px; letter-spacing:4px; }
+.fans li { list-style:none; padding:8px 0; border-top:1px solid var(--rule); margin:0 !important; }
+#fp-out .fans { padding:0; }
+.fans b { color:var(--text); }
+.cm { list-style:none; padding:0 !important; }
+.cm li { padding:10px 0; border-top:1px solid var(--rule); margin:0 !important; color:var(--text) !important; }
+.cm small { display:block; color:var(--faint); margin-top:3px; }
+.cm .pos { box-shadow:inset 3px 0 var(--gold-fill); padding-left:10px; }
+.cm .neg { box-shadow:inset 3px 0 var(--negative); padding-left:10px; }
+.cm a, .fans a { color:var(--gold); }
+.fp-tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0 10px; }
+.fp-tools input { width:auto; flex:1; min-width:180px; height:34px; margin:0; font-size:14px; }
+.fp-tools button[aria-pressed="true"] { background:var(--gold-fill); color:#191919; }
+@media (max-width:900px) { .fp-top { grid-template-columns:1fr; } }
 #st-msg { color:var(--muted); margin-top:14px; }
 #st-prog { position:relative; margin-top:16px; padding:14px 14px 14px 52px; background:var(--surface); }
 #st-prog .spin { top:50%; margin-top:-12px; }
@@ -482,6 +534,15 @@ main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
     <button class="btn" id="fp-go">Analizează</button>
   </form>
   <p id="fp-msg" role="status"></p>
+  <div id="fp-prog" class="fp-prog" hidden aria-live="polite">
+    <div class="fp-pbar" role="progressbar" aria-label="Progresul analizei" aria-valuemin="0" aria-valuemax="100" id="fp-pbar"><i id="fp-pfill"></i></div>
+    <p><b id="fp-step"></b> <span class="num" id="fp-pct"></span> <span class="num" id="fp-time"></span></p>
+    <ol class="fp-steps" id="fp-steps"><li>Citesc clipul</li><li>Descarc comentariile</li><li>Analizez</li></ol>
+  </div>
+  <aside class="fp-mini" id="fp-mini" hidden aria-label="Clipul">
+    <div class="fp-mini-bar"><span>Clipul</span><button type="button" id="fp-mini-x" aria-label="Închide clipul">×</button></div>
+    <iframe id="fp-player" title="Clipul" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+  </aside>
   <div id="fp-out"></div>
 </section>
 </div>
@@ -1259,25 +1320,127 @@ $("rel-list").addEventListener("change", async e => {
 });
 
 // Fani: Fan Pulse (fanpulse.py) pe comentariile clipului
+// Fani: analiza ruleaza pe server; pagina urmareste progresul si arata rezultatul la final
+let fpShown = null;
+async function fpPoll() {
+  const j = await fetch("/api/fanpulse/status", {cache: "no-store"}).then(r => r.json()).catch(() => null);
+  if (!j) return;
+  $("fp-prog").hidden = !j.running; $("fp-go").disabled = j.running;
+  if (j.running) {
+    $("fp-pfill").style.width = j.pct + "%"; $("fp-pbar").setAttribute("aria-valuenow", j.pct);
+    $("fp-step").textContent = j.msg; $("fp-pct").textContent = j.pct + "%";
+    $("fp-time").textContent = j.since ? "· " + mss(Date.now() / 1000 - j.since) : "";
+    const k = j.pct < 18 ? 0 : j.pct < 95 ? 1 : 2;
+    $("fp-steps").querySelectorAll("li").forEach((li, i) => li.className = i < k ? "done" : i === k ? "on" : "");
+    $("fp-msg").textContent = ""; fpShown = null;
+    return setTimeout(fpPoll, 600);
+  }
+  if (j.error && fpShown !== "err" + j.since) { fpShown = "err" + j.since; $("fp-msg").textContent = "Nu am putut citi comentariile: " + j.error; }
+  if (j.result && fpShown !== j.since) {   // ultimul rezultat ramane si dupa ce pleci din pagina
+    fpShown = j.since;
+    if (!$("fp-form").url.value) $("fp-form").url.value = j.url;
+    $("fp-msg").textContent = j.result.title;
+    renderFans(j.result, ytId(j.url) || "");
+  }
+}
 $("fp-form").onsubmit = async e => {
   e.preventDefault();
-  $("fp-go").disabled = true; $("fp-out").innerHTML = "";
-  $("fp-msg").textContent = "Citesc comentariile de pe YouTube (până la ~1 minut)…";
+  $("fp-go").disabled = true; $("fp-out").innerHTML = ""; $("fp-msg").textContent = "";
   const r = await fetch("/api/fanpulse?url=" + encodeURIComponent($("fp-form").url.value.trim())).catch(() => null);
-  $("fp-go").disabled = false;
-  if (!r) { $("fp-msg").textContent = "Serverul nu răspunde."; return; }
-  if (r.status === 422) { $("fp-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…"; return; }
-  const d = await r.json();
-  if (!r.ok) { $("fp-msg").textContent = "Nu am putut citi comentariile: " + d.error; return; }
-  $("fp-msg").textContent = d.title;
-  const li = c => `<li>${esc(c.text)} <small>(${c.likes} like${c.author ? ", " + esc(c.author) : ""})</small></li>`;
-  const top = Math.max(1, ...d.moments.map(m => m.mentions));
-  $("fp-out").innerHTML = `<div class="kpis3"><div>Comentarii citite<b class="num">${d.analyzed}</b></div><div>Le-a plăcut<b class="num">${d.liked_pct}%</b></div><div>Critici<b class="num">${d.disliked_pct}%</b></div></div>
-    <h3>Momente din piesă pomenite în comentarii</h3>${d.moments.length ? d.moments.map(m => `<div class="mom"><b class="num">${esc(m.label)}</b><div>${m.mentions} mențiuni · ${m.liked} pozitive · ${m.disliked} critice
-      <div class="bar" style="width:${100 * m.mentions / top}%"><i style="flex:${m.liked}"></i><span style="flex:${m.mentions - m.liked - m.disliked}"></span><u style="flex:${m.disliked}"></u></div>${m.examples[0] ? `<q>${esc(m.examples[0].text)}</q>` : ""}</div></div>`).join("") : `<p class="legend">Nimeni nu a scris un minut din piesă (ex. 1:23) în comentarii.</p>`}
-    <div class="cols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--gap)"><div><h3>Cele mai apreciate laude</h3><ul>${d.loved_comments.map(li).join("") || "<li>—</li>"}</ul></div>
-    <div><h3>Cele mai apreciate critici</h3><ul>${d.critical_comments.map(li).join("") || "<li>—</li>"}</ul></div></div>`;
+  if (!r) { $("fp-go").disabled = false; $("fp-msg").textContent = "Serverul nu răspunde."; return; }
+  if (r.status === 422) { $("fp-go").disabled = false; $("fp-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…"; return; }
+  if (r.status === 409) $("fp-msg").textContent = "Termin întâi analiza pornită mai devreme.";
+  fpPoll();
 };
+fpPoll();
+// playerul mic din colt: se estompeaza cand nu-l folosesti, revine la hover sau cand sari la un minut
+let fpIdle = null;
+function miniWake() {
+  $("fp-mini").classList.remove("idle"); clearTimeout(fpIdle);
+  fpIdle = setTimeout(() => $("fp-mini").classList.add("idle"), 3500);
+}
+function playAt(vid, t) {
+  $("fp-mini").hidden = false;
+  $("fp-player").src = `https://www.youtube-nocookie.com/embed/${vid}?start=${t || 0}&autoplay=${t == null ? 0 : 1}`;
+  miniWake();
+}
+$("fp-mini").addEventListener("mouseleave", miniWake);
+$("fp-mini-x").onclick = () => { $("fp-mini").hidden = true; $("fp-player").src = "about:blank"; };
+const REPLY = {"Concert / turneu": "Mulțumesc mult! Vin anunțuri de concerte foarte curând, stai aproape 🙏",
+  "Versuri": "Versurile sunt pe Spotify și YouTube Music, la piesă ❤️", "Colaborare": "Notez ideea 😉 mulțumesc!",
+  "Remix / altă versiune": "Poate vine și o versiune nouă 👀 mulțumesc!", "Piesă / album nou": "Lucrez la ceva nou, vine curând 🔥",
+  "Pe platforme": "O găsești pe toate platformele, mulțumesc că o asculți ❤️"};
+function renderFans(d, vid) {
+  const yt = c => vid && c.id ? ` · <a href="https://www.youtube.com/watch?v=${vid}&lc=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">răspunde pe YouTube</a>` : "";
+  const li = c => `<li>${esc(c.text)} <small>(${c.likes} like${c.author ? ", " + esc(c.author) : ""})${yt(c)}</small></li>`;
+  const top = Math.max(1, ...d.moments.map(m => m.mentions)), reqTop = Math.max(1, ...d.requests.map(x => x[1]));
+  const wTop = Math.max(1, ...d.words.map(w => w[1]));
+  const tl = d.timeline || [], tlTop = Math.max(1, ...tl.map(x => x.n)), bw = tl.length ? 1000 / tl.length : 0;
+  const yours = d.comments.filter(c => c.artist).length;
+  $("fp-out").innerHTML = `<div>
+      <div class="kpis3"><div>Comentarii verificate<b class="num">${d.analyzed.toLocaleString("ro-RO")} <small style="font-size:15px;color:var(--muted)">din ${(d.total || d.analyzed).toLocaleString("ro-RO")} (${Math.min(100, Math.round(100 * d.analyzed / Math.max(1, d.total || d.analyzed)))}%)</small></b></div><div>Le-a plăcut<b class="num">${d.liked_pct}%</b></div>
+        <div>Critici<b class="num">${d.disliked_pct}%</b></div><div>Întrebări<b class="num">${d.comments.filter(c => c.question).length}</b></div></div></div>
+    ${tl.length > 1 ? `<h3>Când au comentat <small class="legend">pe zile, din ${esc(tl[0].day)} până în ${esc(tl[tl.length - 1].day)}; auriu = pozitive, roșu = critice (date aproximative de la YouTube)</small></h3>
+      <svg class="fp-tl" viewBox="0 0 1000 120" preserveAspectRatio="none" role="img" aria-label="Comentarii pe zile">${tl.map((x, i) => {
+        const h = 116 * x.n / tlTop, hp = 116 * x.pos / tlTop, hn = 116 * x.neg / tlTop, X = (i * bw + bw * .1).toFixed(1), w = (bw * .8).toFixed(1);
+        return `<g><title>${esc(x.day)}: ${x.n} comentarii, ${x.pos} pozitive, ${x.neg} critice</title><rect x="${X}" y="${120 - h}" width="${w}" height="${h}" style="fill:var(--raised)"/>
+          <rect x="${X}" y="${120 - hp}" width="${w}" height="${hp}" style="fill:var(--gold-fill)"/><rect x="${X}" y="${120 - hp - hn}" width="${w}" height="${hn}" style="fill:var(--negative)"/></g>`; }).join("")}</svg>` : ""}
+    <h3>Momente din piesă pomenite în comentarii <small class="legend">apasă pe minut ca să asculți</small></h3>${d.moments.length ? d.moments.map(m => `<div class="mom"><button type="button" class="play num" data-t="${m.start}">▶ ${esc(m.label)}</button><div>${m.mentions} mențiuni · ${m.liked} pozitive · ${m.disliked} critice
+      <div class="bar" style="width:${100 * m.mentions / top}%"><i style="flex:${m.liked}"></i><span style="flex:${m.mentions - m.liked - m.disliked}"></span><u style="flex:${m.disliked}"></u></div>${m.examples[0] ? `<q>${esc(m.examples[0].text)}</q>` : ""}</div></div>`).join("") : `<p class="legend">Nimeni nu a scris un minut din piesă (ex. 1:23) în comentarii.</p>`}
+    <div class="fp-2" style="margin-top:22px">
+      <div><h3>Ce îți cer fanii</h3>${d.requests.map(([k, n]) => `<div class="req"><span>${esc(k)}</span><div class="bar" style="width:${100 * n / reqTop}%;${n ? "" : "opacity:.25;width:4px"}"></div><b class="num">${n}</b></div>`).join("")}
+        <p class="legend" style="margin-top:8px">Apasă pe un filtru de mai jos ca să vezi comentariile.</p></div>
+      <div><h3>Despre ce vorbesc</h3><div class="words">${d.words.map(([w, n]) => `<span style="font-size:${13 + 9 * n / wTop}px">${esc(w)}<small>${n}</small></span>`).join("") || "<span>—</span>"}</div>
+        <div class="emo" aria-label="Emoji folosite cel mai des">${d.emoji.map(([e]) => esc(e)).join("")}</div></div>
+      <div><h3>Unde sunt fanii <small class="legend">orașe pomenite în comentarii</small></h3>${d.cities.length ? `<svg class="map" id="fp-map" role="img" aria-label="Orașele pomenite de fani"></svg><p class="map-note" id="fp-national"></p>` : `<p class="legend">Niciun oraș din România pomenit în comentarii.</p>`}</div>
+      <div><h3>Superfani <small class="legend">aprecieri adunate pe comentariile lor</small></h3><ul class="fans">${d.superfans.map(f => `<li><b>${esc(f.author)}</b> · ${f.comments} ${f.comments === 1 ? "comentariu" : "comentarii"} · ${f.likes} like<br><q>${esc(f.best)}</q></li>`).join("") || "<li>—</li>"}</ul></div>
+    </div>
+    <h3>Întrebări la care merită să răspunzi <small class="legend">„copiază răspunsul” îl pune în clipboard; îl lipești pe YouTube</small></h3>
+    <ul>${d.questions.map(c => li(c).replace("</small></li>", ` · <button type="button" class="fp-reply" data-reply="${esc(REPLY[c.asks[0]] || "Mulțumesc mult pentru mesaj ❤️")}">copiază răspunsul</button></small></li>`)).join("") || "<li>Nicio întrebare.</li>"}</ul>
+    <div class="fp-2"><div><h3>Cele mai apreciate laude</h3><ul>${d.loved_comments.map(li).join("") || "<li>—</li>"}</ul></div>
+      <div><h3>Cele mai apreciate critici</h3><ul>${d.critical_comments.map(li).join("") || "<li>—</li>"}</ul></div></div>
+    <h3>Toate comentariile</h3>
+    <div class="fp-tools" role="group" aria-label="Filtre"><input type="search" id="fp-q" placeholder="Caută în comentarii…" aria-label="Caută în comentarii">
+      <select id="fp-sort" aria-label="Ordinea comentariilor" style="height:34px;border:0;background:var(--raised);color:var(--text);font:inherit;font-size:14px;padding:0 8px"><option value="likes">cele mai apreciate</option><option value="new">cele mai noi</option></select>
+      ${[["", "Toate"], ["pos", "Pozitive"], ["neg", "Critice"], ["q", "Întrebări"], ["t", "Cu moment"], ...(yours ? [["a", "Ale tale"]] : []), ...d.requests.filter(x => x[1]).map(([k]) => ["r:" + k, k])]
+        .map(([f, l], i) => `<button type="button" class="btn quiet st-btn" data-f="${esc(f)}" aria-pressed="${i === 0}">${esc(l)}</button>`).join("")}
+      <button type="button" class="btn quiet st-btn" id="fp-csv">CSV</button></div>
+    <p class="legend" id="fp-count"></p><ul class="cm" id="fp-list"></ul>
+    <button type="button" class="btn quiet" id="fp-more" hidden>Arată încă 100</button>`;
+  if (d.cities.length) drawMap($("fp-map"), {stations: d.cities}, true, $("fp-national"));
+  let f = "", limit = 100;
+  const keep = c => (!f || (f === "pos" ? c.mood > 0 : f === "neg" ? c.mood < 0 : f === "q" ? c.question : f === "t" ? c.times.length : f === "a" ? c.artist : c.asks.includes(f.slice(2))))
+    && (!$("fp-q").value.trim() || plainJs(c.text + " " + c.author).includes(plainJs($("fp-q").value.trim())));
+  const list = () => {
+    const xs = d.comments.filter(keep);
+    if ($("fp-sort").value === "new") xs.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    $("fp-count").textContent = `${xs.length} din ${d.comments.length} comentarii` + (xs.length > limit ? ` (arăt primele ${limit})` : "");
+    $("fp-more").hidden = xs.length <= limit;
+    $("fp-list").innerHTML = xs.slice(0, limit).map(c => `<li class="${c.mood > 0 ? "pos" : c.mood < 0 ? "neg" : ""}">${esc(c.text)}
+      <small>${c.artist ? "<b>tu</b>" : esc(c.author)}${c.reply ? " · răspuns" : ""}${c.ts ? " · " + new Date(c.ts * 1000).toLocaleDateString("ro-RO") : ""} · ${c.likes} like${c.times.map(t => ` · <button type="button" class="play num" data-t="${t}" style="background:none;border:0;color:var(--gold);cursor:pointer;padding:0;font:inherit">▶ ${mss(t)}</button>`).join("")}${yt(c)}</small></li>`).join("");
+  };
+  list();
+  $("fp-q").oninput = $("fp-sort").onchange = () => { limit = 100; list(); };
+  $("fp-more").onclick = () => { limit += 100; list(); };
+  if (vid) playAt(vid, null);
+  $("fp-out").querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
+    f = b.dataset.f; limit = 100; $("fp-out").querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); list();
+  });
+  $("fp-out").onclick = async e => {
+    const rp = e.target.closest("[data-reply]");
+    if (rp) { try { await navigator.clipboard.writeText(rp.dataset.reply); rp.textContent = "copiat ✓"; } catch { rp.textContent = rp.dataset.reply; } return; }
+    const p = e.target.closest(".play");   // ▶ la un minut: playerul din colt sare acolo
+    if (p && vid) playAt(vid, +p.dataset.t);
+  };
+  $("fp-csv").onclick = () => {
+    const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = [["autor", "text", "like", "ton", "intrebare", "cere", "minute"], ...d.comments.filter(keep).map(c =>
+      [c.author, c.text, c.likes, c.mood > 0 ? "pozitiv" : c.mood < 0 ? "critic" : "neutru", c.question ? "da" : "", c.asks.join("; "), c.times.map(mss).join(" ")])];
+    const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(new Blob(["\ufeff" + rows.map(r => r.map(q).join(",")).join("\n")], {type: "text/csv"})), download: "comentarii.csv"});
+    a.click();
+  };
+}
+const plainJs = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 addEventListener("hashchange", showView);
 showView();
 $("menu").onclick = () => { const m = $("app").classList.toggle("mini"); $("menu").setAttribute("aria-expanded", String(!m)); localStorage.mini = m ? "1" : ""; };
