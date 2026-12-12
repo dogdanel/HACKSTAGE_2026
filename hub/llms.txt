@@ -1,4 +1,6 @@
-# Hub pentru Artiști
+# Play Prints Hub
+
+> Hubul pentru artiști. Misiunea Play Prints Hub: fiecare piesă primește un digital body, adică toată prezența ei digitală, construită înainte de lansare și urmărită după. În prelansare: clipuri verticale și teaser din MP3-ul nelansat, calendarul lansării și pagina de pre-save. În postlansare: difuzările dovedite la radio, TV și în cluburi, fișa locației pentru drepturi de autor și ce spun fanii.
 
 > Instrument pentru artiști și case de discuri, făcut pentru HACKSTAGE 2026 (București, 12-13 decembrie 2026) de echipa gr.AI ([gr-ai.ro](https://gr-ai.ro)). De la linkul YouTube al unei piese dă trei rezultate: clipuri verticale tăiate pe hook (Studio), difuzările la radio, TV și în sală prin amprentă audio (Amprenta) și părerea fanilor din comentarii (Fan Pulse).
 

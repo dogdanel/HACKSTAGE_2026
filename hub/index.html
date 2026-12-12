@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hub pentru Artiști: clipuri, difuzări la radio și TV, părerea fanilor</title>
-<meta name="description" content="Hub pentru Artiști pornește de la un link YouTube și dă, pentru aceeași piesă: clipuri verticale de 15 secunde tăiate pe hook, difuzările la radio, TV și în sală, și ce spun fanii în comentarii.">
+<title>Play Prints Hub, hubul pentru artiști: clipuri, difuzări la radio și TV, părerea fanilor</title>
+<meta name="description" content="Play Prints Hub, hubul pentru artiști, pornește de la un link YouTube sau de la MP3-ul piesei și dă, pentru aceeași piesă: clipuri verticale de 15 secunde tăiate pe hook, difuzările la radio, TV și în sală, și ce spun fanii în comentarii.">
 <!-- mockup local: canonical si og:url se pun cand pagina are domeniu -->
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ro_RO">
-<meta property="og:title" content="Hub pentru Artiști">
+<meta property="og:title" content="Play Prints Hub, hubul pentru artiști">
 <meta property="og:description" content="Un link YouTube. Clipuri verticale, difuzări la radio și TV și părerea fanilor, pentru aceeași piesă.">
 <meta property="og:image" content="img/og.jpg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
@@ -25,8 +25,10 @@
     {
       "@type": "SoftwareApplication",
       "@id": "#hub",
-      "name": "Hub pentru Artiști",
-      "image": "img/logo.png",
+      "name": "Play Prints Hub",
+      "alternateName": "Hub pentru artiști",
+      "slogan": "Digital body pentru fiecare piesă, de la prelansare la postlansare",
+      "image": "img/og.jpg",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows, macOS, Linux, Android (aplicația Amprenta Live)",
       "inLanguage": "ro",
@@ -63,8 +65,8 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
-        { "@type": "Question", "name": "Ce este Hub pentru Artiști?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Un instrument care pornește de la linkul YouTube al unei piese și dă trei rezultate: clipuri verticale gata de postat (Studio), difuzările piesei la radio, TV și în sală (Amprenta) și părerea fanilor din comentarii (Fan Pulse)." } },
+        { "@type": "Question", "name": "Ce este Play Prints Hub?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Hubul pentru artiști: un instrument care pornește de la linkul YouTube sau de la MP3-ul unei piese și dă trei rezultate: clipuri verticale gata de postat (Studio), difuzările piesei la radio, TV și în sală (Amprenta) și părerea fanilor din comentarii (Fan Pulse)." } },
         { "@type": "Question", "name": "Ce posturi ascultă Amprenta?",
           "acceptedAnswer": { "@type": "Answer", "text": "Lista are 899 de posturi de radio românești, plus canale TV de muzică. Fiecare post e ascultat 10 secunde la fiecare 30 de secunde. Pe 12 decembrie 2026 răspundeau 685 dintre ele. Telefoanele cu aplicația Amprenta Live adaugă sala de concert sau clubul." } },
         { "@type": "Question", "name": "Ce format au clipurile din Studio?",
@@ -75,7 +77,9 @@
           "acceptedAnswer": { "@type": "Answer", "text": "Banii pentru muzica difuzată la radio și TV se împart de UCMR-ADA, CREDIDAM și UPFR după listele de difuzare raportate de posturi. Amprenta îi dă artistului o listă proprie, cu postul, ora și secunda din piesă, pe care o poate compara cu raportul postului. E o dovadă de lucru, nu un document oficial." } },
         { "@type": "Question", "name": "Ce primește un club de la Amprenta?",
           "acceptedAnswer": { "@type": "Answer", "text": "Fișa locației: lista pieselor recunoscute în sală de telefonul cu Amprenta Live, cu numărul de difuzări și orele, pe perioada aleasă. Se tipărește sau se salvează PDF, are câmpuri pentru organizator, CUI și eveniment și iese și în CSV. Coloana de autori e pregătită pentru raportarea către organismele de gestiune colectivă." } },
-        { "@type": "Question", "name": "Cine a făcut Hub pentru Artiști?",
+        { "@type": "Question", "name": "Care e misiunea Play Prints Hub?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Misiunea Play Prints Hub: fiecare piesă primește un digital body, adică toată prezența ei digitală, construită înainte de lansare și urmărită după. În prelansare: clipuri verticale și teaser din MP3-ul nelansat, calendarul lansării și pagina de pre-save. În postlansare: difuzările dovedite la radio, TV și în cluburi, fișa locației pentru drepturi de autor și ce spun fanii." } },
+        { "@type": "Question", "name": "Cine a făcut Play Prints Hub?",
           "acceptedAnswer": { "@type": "Answer", "text": "Echipa gr.AI (gr-ai.ro), pentru hackathonul HACKSTAGE 2026, București, 12 și 13 decembrie 2026." } }
       ]
     }
@@ -268,11 +272,12 @@ footer.end { padding:var(--section) 0 40px; }
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#"><img src="img/logo-mark.png" width="28" height="28" alt="">Hub pentru Artiști</a>
+    <a class="brand" href="#"><img src="img/logo-mark.png" width="28" height="28" alt="">Play Prints Hub</a>
     <nav aria-label="Secțiuni">
       <a href="#studio">Studio</a>
       <a href="#amprenta">Amprenta</a>
       <a href="#aplicatia">Aplicația</a>
+      <a href="#misiune">Misiune</a>
       <a href="#drepturi">Drepturi de autor</a>
       <a href="#cluburi">Cluburi</a>
       <a href="#fan-pulse">Fan Pulse</a>
@@ -286,8 +291,8 @@ footer.end { padding:var(--section) 0 40px; }
   <div class="wrap">
     <div class="hero">
       <div>
-        <h1 data-rise>Hub pentru<br> Artiști</h1>
-        <p class="lede" data-rise>Pui linkul YouTube al piesei. Primești clipurile verticale, difuzările la radio și TV și ce spun fanii, pentru aceeași piesă.</p>
+        <h1 data-rise>Play Prints<br> Hub</h1>
+        <p class="lede" data-rise>Hubul pentru artiști. Pui linkul YouTube al piesei sau urci MP3-ul. Primești clipurile verticale, difuzările la radio și TV și ce spun fanii, pentru aceeași piesă.</p>
         <div class="actions" data-rise>
           <a class="btn" href="http://127.0.0.1:8040/">Încearcă pe o piesă</a>
           <a class="btn ghost" href="#piesa">Vezi un exemplu</a>
@@ -304,6 +309,32 @@ footer.end { padding:var(--section) 0 40px; }
       <p class="fact"><b class="num" data-count="7">7</b><span>difuzări pe 6 posturi de radio, într-o dimineață</span></p>
       <p class="fact"><b class="num" data-count="65" data-suffix="%">65%</b><span>dintre cele 114 comentarii analizate sunt pozitive</span></p>
     </div>
+
+    <section id="misiune" aria-labelledby="misiune-t">
+      <h2 id="misiune-t" data-rise>Misiunea: digital body</h2>
+      <p class="intro" data-rise>Fiecare piesă primește un digital body: toată prezența ei digitală, adică clipurile, teaserul, pagina de pre-save, difuzările dovedite și ce spun fanii. Play Prints Hub o construiește înainte de lansare și o urmărește după.</p>
+      <div class="club-grid">
+        <div class="club-copy" data-stagger>
+          <h3>Prelansare</h3>
+          <ul class="ticks-list">
+            <li>Urci MP3-ul nelansat. Studio găsește hook-ul și taie clipurile verticale pentru TikTok, Reels și Shorts.</li>
+            <li>Teaser din copertă, cu cartonaș de final editabil.</li>
+            <li>Calendarul lansării, calculat înapoi de la data ei, cu lista de pași.</li>
+            <li>Smart link cu pre-save pe Spotify, care la lansare trece singur pe piesa publicată.</li>
+            <li>Amprenta piesei intră în căutare de dinainte, ca prima difuzare să fie prinsă.</li>
+          </ul>
+        </div>
+        <div class="club-copy" data-stagger>
+          <h3>Postlansare</h3>
+          <ul class="ticks-list">
+            <li>Difuzările la peste 900 de posturi de radio și pe canalele TV de muzică, cu ora și minutul din piesă.</li>
+            <li>Difuzările din cluburi și de la evenimente, prin telefonul cu Amprenta Live din sală.</li>
+            <li>Fișa locației, de tipărit sau CSV, pentru raportarea drepturilor de autor.</li>
+            <li>Fan Pulse: ce le place fanilor, ce critică și minutele pe care le citează.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
     <section id="piesa" aria-labelledby="piesa-t">
       <h2 id="piesa-t" data-rise>O piesă, trei răspunsuri</h2>
@@ -495,14 +526,15 @@ footer.end { padding:var(--section) 0 40px; }
     <section id="intrebari" aria-labelledby="faq-t">
       <h2 id="faq-t" data-rise>Întrebări</h2>
       <div class="faq" data-stagger>
-        <details><summary>Ce este Hub pentru Artiști?</summary><p>Un instrument care pornește de la linkul YouTube al unei piese și dă trei rezultate: clipuri verticale gata de postat (Studio), difuzările piesei la radio, TV și în sală (Amprenta) și părerea fanilor din comentarii (Fan Pulse).</p></details>
+        <details><summary>Ce este Play Prints Hub?</summary><p>Hubul pentru artiști: un instrument care pornește de la linkul YouTube sau de la MP3-ul unei piese și dă trei rezultate: clipuri verticale gata de postat (Studio), difuzările piesei la radio, TV și în sală (Amprenta) și părerea fanilor din comentarii (Fan Pulse).</p></details>
         <details><summary>Ce posturi ascultă Amprenta?</summary><p>Lista are 899 de posturi de radio românești, plus canale TV de muzică. Fiecare post e ascultat 10 secunde la fiecare 30 de secunde. Pe 12 decembrie 2026 răspundeau 685 dintre ele. Telefoanele cu aplicația Amprenta Live adaugă sala de concert sau clubul.</p></details>
         <details><summary>Ce format au clipurile din Studio?</summary><p>Clipul UGC are 1080x1920 pixeli, 15 secunde și sunet la −14 LUFS, formatul cerut de TikTok, Reels și Shorts. Canvas-ul pentru Spotify are 8 secunde, fără sunet. Variantele audio sunt originalul, sped up și slowed + reverb.</p></details>
         <details><summary>De unde vin datele Fan Pulse?</summary><p>Din comentariile publice ale videoclipului de pe YouTube, cele mai apreciate. Fan Pulse le clasează în pozitive, critice și neutre și extrage minutele din piesă pe care fanii le citează.</p></details>
         <details><summary>Cum funcționează aplicația Amprenta Live?</summary><p>Aplicația pentru Android ascultă 12 secunde la fiecare 30 de secunde și trimite sunetul la laptopul cu panoul. Laptopul recunoaște piesa și o adaugă în panou cu numele locului. Se instalează din fișierul APK de pe această pagină, pe Android 4.4 sau mai nou.</p></details>
         <details><summary>De ce contează Amprenta pentru drepturile de autor?</summary><p>Banii pentru muzica difuzată la radio și TV se împart de UCMR-ADA, CREDIDAM și UPFR după listele de difuzare raportate de posturi. Amprenta îi dă artistului o listă proprie, cu postul, ora și secunda din piesă, pe care o poate compara cu raportul postului. E o dovadă de lucru, nu un document oficial.</p></details>
         <details><summary>Ce primește un club de la Amprenta?</summary><p>Fișa locației: lista pieselor recunoscute în sală de telefonul cu Amprenta Live, cu numărul de difuzări și orele, pe perioada aleasă. Se tipărește sau se salvează PDF, are câmpuri pentru organizator, CUI și eveniment și iese și în CSV. Coloana de autori e pregătită pentru raportarea către organismele de gestiune colectivă.</p></details>
-        <details><summary>Cine a făcut Hub pentru Artiști?</summary><p>Echipa <a href="https://gr-ai.ro">gr.AI</a>, pentru hackathonul HACKSTAGE 2026, București, 12 și 13 decembrie 2026.</p></details>
+        <details><summary>Care e misiunea Play Prints Hub?</summary><p>Misiunea Play Prints Hub: fiecare piesă primește un digital body, adică toată prezența ei digitală, construită înainte de lansare și urmărită după. În prelansare: clipuri verticale și teaser din MP3-ul nelansat, calendarul lansării și pagina de pre-save. În postlansare: difuzările dovedite la radio, TV și în cluburi, fișa locației pentru drepturi de autor și ce spun fanii.</p></details>
+        <details><summary>Cine a făcut Play Prints Hub?</summary><p>Echipa <a href="https://gr-ai.ro">gr.AI</a>, pentru hackathonul HACKSTAGE 2026, București, 12 și 13 decembrie 2026.</p></details>
       </div>
     </section>
   </div>
@@ -512,7 +544,7 @@ footer.end { padding:var(--section) 0 40px; }
   <div class="wrap">
     <p class="mark-word" data-rise>Muzica ta, peste tot.</p>
     <div class="meta">
-      <p>Hub pentru Artiști, făcut pentru HACKSTAGE 2026 de echipa <a href="https://gr-ai.ro">gr.AI</a> · București, 12-13 decembrie 2026. Cifrele de pe pagină sunt măsurate de module pe 12 decembrie 2026.</p>
+      <p>Play Prints Hub, hubul pentru artiști, făcut pentru HACKSTAGE 2026 de echipa <a href="https://gr-ai.ro">gr.AI</a> · București, 12-13 decembrie 2026. Cifrele de pe pagină sunt măsurate de module pe 12 decembrie 2026.</p>
       <p>Imagini și sunet din videoclipul oficial „Atâtea inimi”, florianrus x Holy Molly, folosite pentru demonstrație.</p>
     </div>
   </div>
