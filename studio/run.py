@@ -11,13 +11,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from canvas import make_canvas, video_duration
+from canvas import detect_bars, find_framing, make_canvas, video_duration
 from download import download
 from captions import to_markdown, write_captions
 from carousel import make_carousel
 from hook import cut_hook
 from ugc import make_ugc
-from variants import make_variants
+from variants import make_variants, normalize
 
 HERE = Path(__file__).parent
 KINDS = {
@@ -63,12 +63,18 @@ def main(inp, out_root, start=None):
 
     hook = cut_hook(f["audio"], out / "hook.wav", start=start)
     print(f"hook: {hook}")
+    normalize(out / "hook.wav")
     make_variants(out / "hook.wav", out)
     # Dacă video-ul e clipul oficial (aceeași durată ca piesa) pornim din hook; altfel de la început.
     if f["video"]:
         vstart = hook["start"] if video_duration(f["video"]) >= hook["start"] + hook["length"] else 0.0
-        make_canvas(f["video"], out / "canvas.mp4", vstart)
-        make_ugc(f["video"], out / "hook.wav", f["lyrics"], out / "ugc.mp4", hook["start"], vstart)
+        bars = detect_bars(f["video"], vstart)
+        if bars:
+            print(f"bare (negre/albe) scoase: păstrez crop={bars}")
+        framing = find_framing(f["video"], vstart, hook["length"], bars)
+        print("încadrare: " + ("urmărește artistul (Kalman, pe fiecare shot)" if framing else "centru (nicio față clară)"))
+        make_canvas(f["video"], out / "canvas.mp4", vstart, bars, framing)
+        make_ugc(f["video"], out / "hook.wav", f["lyrics"], out / "ugc.mp4", hook["start"], vstart, bars, framing)
     if f["cover"] and f["lyrics"]:
         make_carousel(f["cover"], f["lyrics"], out)
     (out / "hook.json").write_text(json.dumps(hook))
@@ -99,5 +105,9 @@ if __name__ == "__main__":
     ap.add_argument("--output", type=Path, default=HERE / "output")
     a = ap.parse_args()
     if a.url:
-        download(a.url, a.input)
+        try:
+            download(a.url, a.input)
+        except Exception as e:  # yt_dlp.DownloadError și erorile de rețea
+            sys.exit(f"\n! Descărcarea a eșuat: {str(e).splitlines()[-1][:200]}\n"
+                     "  Rulează din nou aceeași comandă: continuă de unde a rămas.")
     main(a.input, a.output, a.start)

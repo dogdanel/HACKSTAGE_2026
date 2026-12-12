@@ -1,11 +1,16 @@
 # Studio
 .venv/
+__pycache__/
+.DS_Store
 studio/input/*
 studio/output/*
 !studio/input/.gitkeep
 !studio/output/.gitkeep
 .DS_Store
 
+# Google OAuth secrets (Fan Pulse login)
+client_secret.json
+token.json
 # audio si baze locale: nu urca muzica sau date in repo-ul public
 ugc-test/
 amprenta/data/
@@ -14,7 +19,6 @@ amprenta/data/
 *.mp3
 *.m4a
 *.mp4
-__pycache__/
 .taste-skill/
 amprenta/.taste-skill/
 android/build/

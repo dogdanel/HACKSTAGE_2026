@@ -6,7 +6,7 @@ from pathlib import Path
 import soundfile as sf
 from PIL import Image
 
-from canvas import VERTICAL, ffmpeg
+from canvas import ENCODE, detect_bars, ffmpeg, find_framing, vertical
 from carousel import best_lines, draw_text, parse_lyrics
 
 
@@ -22,12 +22,12 @@ def timed_lines(lyrics, start, length):
     return [(a, b, l) for (a, l), b in zip(timed, ends)]
 
 
-def make_ugc(video, audio, lyrics_path, dst, hook_start=0.0, video_start=0.0):
+def make_ugc(video, audio, lyrics_path, dst, hook_start=0.0, video_start=0.0, bars=None, framing=None):
     length = sf.info(audio).duration
     lyrics = Path(lyrics_path).read_text(encoding="utf-8") if lyrics_path else ""
     lines = timed_lines(lyrics, hook_start, length)
     with tempfile.TemporaryDirectory() as tmp:
-        inputs, graph, last = [], [f"[0:v]{VERTICAL}[v0]"], "v0"
+        inputs, graph, last = [], [f"[0:v]{vertical(bars, framing)}[v0]"], "v0"
         for i, (a, b, text) in enumerate(lines, 1):
             png = Path(tmp) / f"{i}.png"
             draw_text(Image.new("RGBA", (1080, 1920)), text, size=80).save(png)
@@ -37,9 +37,10 @@ def make_ugc(video, audio, lyrics_path, dst, hook_start=0.0, video_start=0.0):
         # Video-ul se buclează dacă e mai scurt decât audio-ul.
         ffmpeg("-stream_loop", "-1", "-ss", f"{video_start:.3f}", "-i", str(video), "-i", str(audio), *inputs,
                "-filter_complex", ";".join(graph), "-map", f"[{last}]", "-map", "1:a",
-               "-t", f"{length:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(dst))
+               "-t", f"{length:.3f}", *ENCODE, "-crf", "21", "-c:a", "aac", "-b:a", "192k", str(dst))
 
 
 if __name__ == "__main__":
-    make_ugc(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]) if len(sys.argv) > 5 else 0.0)
+    t = float(sys.argv[5]) if len(sys.argv) > 5 else 0.0
+    bars = detect_bars(sys.argv[1], t)
+    make_ugc(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], t, t, bars, find_framing(sys.argv[1], t, 15, bars))

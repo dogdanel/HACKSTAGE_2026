@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Artist Hub – Fan Pulse</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; color: #222; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; padding: 8px; font-size: 15px; }
+  button { padding: 8px 16px; font-size: 15px; }
+  .err { color: #c92a2a; }
+  li { margin-bottom: 8px; }
+  blockquote { margin: 4px 0 0 0; color: #555; font-style: italic; }
+  small { color: #666; }
+  #who img { width: 40px; height: 40px; border-radius: 50%; vertical-align: middle; margin-right: 8px; }
+  #videos { display: flex; gap: 12px; margin: 12px 0 24px; }
+  #videos figure { flex: 1; margin: 0; }
+  #videos img { width: 100%; border-radius: 6px; }
+  #videos figcaption { font-size: 14px; margin: 4px 0; }
+</style>
+</head>
+<body>
+<h1>Fan Pulse</h1>
+<section id="account">
+  <p id="who"><a href="/login">Conectează-te cu Google</a> ca să vezi ultimele tale 3 videoclipuri.</p>
+  <div id="videos"></div>
+</section>
+<form id="f">
+  <input id="url" placeholder="Link YouTube, ex. https://www.youtube.com/watch?v=..." required>
+  <button>Analizează</button>
+</form>
+<p id="status"></p>
+<div id="out" hidden>
+  <h2 id="title"></h2>
+  <p id="summary"></p>
+  <h3>Momente care le-au plăcut</h3>
+  <ul id="liked"></ul>
+  <h3>Momente care nu le-au plăcut</h3>
+  <ul id="disliked"></ul>
+  <h3>Alte momente menționate</h3>
+  <ul id="neutral"></ul>
+  <h3>Cele mai apreciate comentarii pozitive</h3>
+  <ul id="loved"></ul>
+  <h3>Critici</h3>
+  <ul id="critical"></ul>
+  <p><small>Pozitiv / negativ e detectat după cuvinte și emoji-uri, poate greși la ironie.</small></p>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const LISTS = ["liked", "disliked", "neutral", "loved", "critical"];
+
+function item(text, quotes = []) {
+  const li = Object.assign(document.createElement("li"), { textContent: text });
+  quotes.forEach(q => li.append(Object.assign(document.createElement("blockquote"), { textContent: q })));
+  return li;
+}
+
+async function loadAccount() {
+  const err = new URLSearchParams(location.search).get("error");
+  const r = await fetch("/api/me");
+  const d = await r.json();
+  if (err || d.error) {
+    $("status").className = "err";
+    $("status").textContent = err || `Nu am putut citi canalul: ${d.error}`;
+  }
+  if (!d.logged_in) return;
+  const out = Object.assign(document.createElement("button"), { type: "button", textContent: "Deconectează-te" });
+  out.onclick = () => { location.href = "/logout"; };
+  $("who").replaceChildren(...(d.avatar ? [Object.assign(document.createElement("img"), { src: d.avatar, alt: "" })] : []),
+    Object.assign(document.createElement("strong"), { textContent: d.channel ?? "Contul tău nu are canal YouTube" }),
+    " ", out);
+  for (const v of d.videos) {
+    const fig = document.createElement("figure");
+    const btn = Object.assign(document.createElement("button"), { type: "button", textContent: "Fan Pulse" });
+    btn.onclick = () => { $("url").value = v.url; $("f").requestSubmit(); };
+    fig.append(Object.assign(document.createElement("img"), { src: v.thumbnail, alt: v.title }),
+      Object.assign(document.createElement("figcaption"), { textContent: `${v.title} (${v.published})` }), btn);
+    $("videos").append(fig);
+  }
+  if (d.channel && !d.videos.length) $("videos").textContent = "Nu ai încă videoclipuri publice pe canal.";
+}
+loadAccount();
+
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  $("out").hidden = true;
+  $("status").className = "";
+  $("status").textContent = "Se citesc comentariile (durează până la un minut)...";
+  try {
+    const r = await fetch("/api?url=" + encodeURIComponent($("url").value));
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    render(d);
+  } catch (err) {
+    $("status").className = "err";
+    $("status").textContent = err.message;
+  }
+};
+
+function render(d) {
+  $("status").textContent = "";
+  LISTS.forEach(id => $(id).replaceChildren());
+  $("title").textContent = d.title;
+  $("summary").textContent = `${d.analyzed} comentarii analizate (cele mai apreciate): ` +
+    `${d.liked_pct}% le-a plăcut, ${d.disliked_pct}% nu le-a plăcut, restul neutre.`;
+  for (const m of d.moments) {
+    const list = m.liked > m.disliked ? "liked" : m.disliked > m.liked ? "disliked" : "neutral";
+    $(list).append(item(`${m.label} · ${m.mentions} mențiuni · ${m.liked} 👍 ${m.disliked} 👎`,
+      m.examples.map(e => `„${e.text}” (${e.likes} like)`)));
+  }
+  d.loved_comments.forEach(c => $("loved").append(item(`(${c.likes} like) ${c.author}: ${c.text}`)));
+  d.critical_comments.forEach(c => $("critical").append(item(`(${c.likes} like) ${c.author}: ${c.text}`)));
+  LISTS.forEach(id => { if (!$(id).children.length) $(id).append(item("—")); });
+  $("out").hidden = false;
+}
+</script>
+</body>
+</html>

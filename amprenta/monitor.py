@@ -11,6 +11,19 @@ from urllib.parse import urlparse, parse_qs
 import argparse, hmac, json, os, random, re, secrets, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp, locuri
+import functools, mimetypes
+from urllib.parse import quote, unquote
+
+ROOT = os.path.dirname(fp.HERE)  # radacina repo-ului: google_login.py si studio/
+sys.path.insert(0, ROOT)
+import google_login
+
+PORT = 8040
+STUDIO = os.path.join(ROOT, "studio")
+STUDIO_OUT = os.path.realpath(os.path.join(STUDIO, "output"))
+START = re.compile(r"^(\d{1,2}:[0-5]\d|\d{1,4})$")
+studio_job = {"running": False, "url": None, "ok": None, "dir": None, "log": []}
+studio_lock = threading.Lock()
 
 STATIONS = os.path.join(fp.HERE, "data", "stations_raw.json")
 API = "https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/RO?hidebroken=true&order=clickcount&reverse=true&limit=2000"
@@ -46,7 +59,7 @@ class Monitor:
         n = None
         while True:
             with self.lock:
-                m = self.c.execute("SELECT count(*) FROM songs").fetchone()[0]
+                m = self.c.execute("SELECT count(*), coalesce(max(id), 0) FROM songs").fetchone()  # si sterse+adaugate
                 if m != n:
                     self.idx, n = fp.load_index(self.c), m
             time.sleep(self.every)
@@ -167,12 +180,13 @@ def song_stats(song_id, t_from, t_to):
     from datetime import datetime
     c = fp.db()
     span = t_to - t_from
-    rows = c.execute("SELECT ts, station FROM detections WHERE song_id=? AND ts>=? AND ts<?", (song_id, t_from, t_to)).fetchall()
+    rows = c.execute("SELECT ts, station, offset_s FROM detections WHERE song_id=? AND ts>=? AND ts<? ORDER BY ts DESC",
+                     (song_id, t_from, t_to)).fetchall()
     prev = c.execute("SELECT station, count(*) FROM detections WHERE song_id=? AND ts>=? AND ts<? GROUP BY station",
                      (song_id, t_from - span, t_from)).fetchall()
     prev_by = dict(prev)
     prev_total = sum(prev_by.values())
-    by = Counter(st for _, st in rows)
+    by = Counter(st for _, st, _ in rows)
     stations = [{"station": st, "plays": n, "prev": prev_by.get(st, 0), "loc": station_loc(st)} for st, n in by.most_common()]
     # serie: pe ore pana la 2 zile, altfel pe zile (ora locala a laptopului = Europe/Bucharest)
     hourly = span <= 2 * 86400
@@ -184,7 +198,7 @@ def song_stats(song_id, t_from, t_to):
         start = d0.timestamp()
     n = max(1, int((t_to - start + step - 1) // step))
     series = [{"t": start + i * step, "plays": 0} for i in range(n)]
-    for ts, _ in rows:
+    for ts, _, _ in rows:
         i = int((ts - start) // step)
         if 0 <= i < n:
             series[i]["plays"] += 1
@@ -199,20 +213,51 @@ def song_stats(song_id, t_from, t_to):
     assert sum(x["plays"] for x in series) == total == sum(by.values())
     return {"song_id": song_id, "from": t_from, "to": t_to, "total": total, "prev_total": prev_total,
             "change_pct": None if prev_total == 0 else round(100 * (total - prev_total) / prev_total),
-            "trend": trend, "bucket": "ora" if hourly else "zi", "series": series, "stations": stations}
+            "trend": trend, "bucket": "ora" if hourly else "zi", "series": series, "stations": stations,
+            "plays": [{"ts": ts, "station": st, "offset_s": off} for ts, st, off in rows[:12]]}
 
 
 JOBS = {}   # piese in curs de amprentare, pornite din interfata
 YT = re.compile(r"^https://(www\.|m\.)?(youtube\.com/watch\?v=|youtu\.be/)[\w-]{11}([&?][\w=&%.-]*)?$")
 
 
+MON = None  # monitorul pornit de main(), ca stergerea sa scoata piesa din cautare imediat
+
+
+def delete_song(sid):
+    """Sterge piesa, amprenta ei si difuzarile gasite. Intoarce False daca piesa nu exista."""
+    c = fp.db()
+    if not c.execute("DELETE FROM songs WHERE id=?", (sid,)).rowcount:
+        return False
+    c.execute("DELETE FROM hashes WHERE song_id=?", (sid,))
+    c.execute("DELETE FROM detections WHERE song_id=?", (sid,))
+    c.commit()
+    try:
+        os.remove(os.path.join(fp.FPDIR, f"{sid}.png"))
+    except FileNotFoundError:
+        pass
+    if MON:
+        with MON.lock:
+            MON.idx = fp.load_index(MON.c)
+    return True
+
+
 def add_song(url, artist, title):
     key = str(time.time())
-    JOBS[key] = {"title": title, "artist": artist, "status": "se descarca si se amprenteaza"}
-    r = subprocess.run([sys.executable, os.path.join(fp.HERE, "fp.py"), "add", url, "--artist", artist, "--title", title],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode:
-        JOBS[key]["status"] = "esuat: " + (r.stderr.strip().splitlines() or ["eroare necunoscuta"])[-1][:160]
+    JOBS[key] = {"title": title, "artist": artist, "status": "se descarca si se amprenteaza", "step": "", "since": time.time(), "log": []}
+    p = subprocess.Popen([sys.executable, "-u", os.path.join(fp.HERE, "fp.py"), "add", url, "--artist", artist, "--title", title],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    out = []
+    for line in p.stdout:  # etapele si tot ce scrie fp.py/yt-dlp ajung live in pagina prin /api/state
+        if line.startswith("etapa: "):
+            JOBS[key]["step"] = line[7:].strip()
+        elif line.strip():
+            out.append(line.strip())
+        if line.strip():
+            JOBS[key]["log"].append(time.strftime("%H:%M:%S ") + line.strip())
+            del JOBS[key]["log"][:-60]
+    if p.wait():
+        JOBS[key]["status"] = "esuat: " + (out or ["eroare necunoscuta"])[-1][:160]
         time.sleep(30)
     JOBS.pop(key, None)
 
@@ -243,11 +288,118 @@ def report_csv(t_from, t_to, kind="rezumat", song_id=None):
     return "﻿" + out.getvalue()
 
 
+JUNK = re.compile(r"\s*[\(\[][^\)\]]*(official|oficial|video|audio|lyric|versuri|visualizer|hd|4k)[^\)\]]*[\)\]]", re.I)
+
+
+def guess_artist_title(info):
+    """Artist si titlu dintr-un videoclip YouTube: campurile de muzica daca exista, altfel 'Artist - Titlu' din nume."""
+    if info.get("track") and (info.get("artist") or info.get("creator")):
+        return (info.get("artist") or info.get("creator")).strip(), info["track"].strip()
+    title = JUNK.sub("", info.get("title", "")).strip()
+    for sep in (" - ", " – ", " — ", " | "):
+        if sep in title:
+            artist, _, song = title.partition(sep)
+            return artist.strip(), JUNK.sub("", song).strip()
+    return (info.get("uploader") or info.get("channel") or "").removesuffix(" - Topic").strip(), title
+
+
+@functools.lru_cache(maxsize=256)  # detaliile se cer la fiecare incarcare a paginii; erorile nu se tin minte
+def yt_info(url):
+    import yt_dlp
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "skip_download": True}
+    with yt_dlp.YoutubeDL(opts) as y:
+        info = y.extract_info(url, download=False)
+    artist, title = guess_artist_title(info)
+    return {"artist": artist[:120], "title": title[:120], "channel": info.get("channel") or info.get("uploader"),
+            "views": info.get("view_count"), "likes": info.get("like_count"), "comments": info.get("comment_count"),
+            "uploaded": info.get("upload_date"), "duration": info.get("duration")}
+
+
+def run_studio(url, start):
+    """Ruleaza studio/run.py ca proces separat (codul Studio ramane neatins) si tine ultimele 200 de linii de log."""
+    cmd = [sys.executable, "-u", "run.py", url] + (["--start", start] if start else [])
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    before = set(os.listdir(STUDIO_OUT)) if os.path.isdir(STUDIO_OUT) else set()
+    ok = False
+    try:
+        p = subprocess.Popen(cmd, cwd=STUDIO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             encoding="utf-8", errors="replace", env=env)
+        for line in p.stdout:
+            studio_job["log"].append(line.rstrip())
+            del studio_job["log"][:-200]
+        ok = p.wait() == 0
+    except OSError as e:
+        studio_job["log"].append(f"Nu am putut porni Studio: {e}")
+    dirs = [d for d in os.listdir(STUDIO_OUT) if os.path.isdir(os.path.join(STUDIO_OUT, d))] if os.path.isdir(STUDIO_OUT) else []
+    # folderul piesei e cel nou aparut sau, daca piesa exista deja, cel modificat ultimul
+    new = [d for d in dirs if d not in before] or sorted(dirs, key=lambda d: os.path.getmtime(os.path.join(STUDIO_OUT, d)))[-1:]
+    studio_job.update(running=False, ok=ok, dir=new[0] if ok and new else None)
+
+
+def studio_state():
+    d = studio_job["dir"]
+    folder = os.path.join(STUDIO_OUT, d) if d else None
+    files = sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []
+    return {**{k: studio_job[k] for k in ("running", "url", "ok", "dir")}, "log": studio_job["log"][-40:],
+            "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files]}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=os.path.join(fp.HERE, "static"), **k)
 
+    def send_json(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def redirect(self, to, cookie=None):
+        self.send_response(302)
+        self.send_header("Location", to)
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+
+    def send_studio_file(self, rel):
+        path = os.path.realpath(os.path.join(STUDIO_OUT, unquote(rel)))
+        if os.path.commonpath([path, STUDIO_OUT]) != STUDIO_OUT or not os.path.isfile(path):  # nimic din afara output/
+            return self.send_error(404)
+        with open(path, "rb") as f:
+            body = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        u = urlparse(self.path)
+        if u.path == "/login":
+            try:
+                return self.redirect(google_login.login_url(self.headers.get("Host", ""), PORT))
+            except ValueError as e:  # message has diacritics: show it on the page, not in the HTTP status line
+                return self.redirect("/?error=" + quote(str(e)))
+        if u.path == "/oauth2callback":
+            return self.redirect(*google_login.finish_login({k: v[0] for k, v in parse_qs(u.query).items()}, PORT))
+        if u.path == "/logout":
+            return self.redirect("/", google_login.logout(self.headers, PORT))
+        if u.path == "/api/me":
+            return self.send_json(*google_login.me(self.headers, PORT))
+        if u.path == "/api/studio":
+            return self.send_json(200, studio_state())
+        if u.path == "/api/ytinfo":
+            url = parse_qs(u.query).get("url", [""])[0].strip()
+            if not YT.match(url):
+                return self.send_error(422)
+            try:
+                return self.send_json(200, yt_info(url))
+            except Exception as e:  # video privat, sters, retea
+                return self.send_json(502, {"error": str(e)[:300]})
+        if u.path.startswith("/studio/"):
+            return self.send_studio_file(u.path[len("/studio/"):])
         if self.path.startswith("/api/export?"):
             q = parse_qs(urlparse(self.path).query)
             try:
@@ -301,8 +453,16 @@ class Handler(SimpleHTTPRequestHandler):
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
         if self.client_address[0] != "127.0.0.1":   # cu --host 0.0.0.0, doar laptopul adauga piese
             return self.send_error(403, "piesele se adauga doar de pe laptop")
-        if self.path != "/api/songs" or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+        if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send_error(400)
+        if self.path == "/api/studio":
+            return self.start_studio()
+        if self.path == "/api/songs/delete":
+            try:
+                sid = int(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))["id"])
+            except (ValueError, KeyError, TypeError):
+                return self.send_error(400)
+            return self.send_json(200, {"deleted": sid}) if delete_song(sid) else self.send_error(404)
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))
             url, artist, title = (str(d.get(k, "")).strip() for k in ("url", "artist", "title"))
@@ -347,6 +507,22 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def start_studio(self):
+        try:
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))
+            url, start = str(d.get("url", "")).strip(), str(d.get("start", "")).strip()
+        except (ValueError, AttributeError):
+            return self.send_error(400)
+        if not YT.match(url) or (start and not START.match(start)):
+            return self.send_error(422, "Link YouTube obligatoriu; inceputul refrenului ca 1:43 sau 103")
+        with studio_lock:  # Studio lucreaza in input/ si output/, deci o singura piesa odata
+            if studio_job["running"]:
+                return self.send_error(409, "Studio lucreaza deja la o piesa")
+            studio_job.update(running=True, url=url, ok=None, dir=None, log=[])
+        threading.Thread(target=run_studio, args=(url, start), daemon=True).start()
+        self.send_response(202)
+        self.end_headers()
 
     def log_message(self, *a):
         pass

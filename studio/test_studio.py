@@ -9,8 +9,9 @@ import numpy as np
 import soundfile as sf
 from PIL import Image
 
-from canvas import FFMPEG
+from canvas import FFMPEG, detect_bars, find_framing, make_canvas, vertical
 from carousel import best_lines
+from tracking import smooth_track
 from hook import cut_hook
 import run
 
@@ -34,6 +35,26 @@ def synth_song(path):
     sf.write(path, np.stack([y, y]).T * 0.8, SR)
 
 
+def check_tracking():
+    rng = np.random.default_rng(0)
+    t = np.arange(0, 8, 0.25)
+    truth = 0.3 + 0.05 * t  # artistul traversează încet cadrul
+    noisy = truth + rng.normal(0, 0.03, len(t))
+    cands = [[z] for z in noisy]
+    cands[10] = []  # cadru fără față detectată
+    cands[20] = [0.95]  # detecție greșită / altă persoană departe
+    cands[25] = [float(noisy[25]), 0.9]  # doi oameni: trebuie ales cel de pe traiectorie
+    est = smooth_track(list(t), cands, float(noisy[0]))
+    ratios = []
+    for seed in range(20):  # media pe mai multe rulări, ca testul să nu depindă de un zgomot norocos
+        r = np.random.default_rng(seed)
+        z = truth + r.normal(0, 0.03, len(t))
+        ratios.append(np.abs(smooth_track(list(t), [[v] for v in z], float(z[0])) - truth).mean() / np.abs(z - truth).mean())
+    assert np.mean(ratios) < 0.6, np.mean(ratios)  # cel puțin 40% mai precis decât detectorul brut
+    assert abs(est[20] - truth[20]) < 0.05 and abs(est[25] - truth[25]) < 0.05  # outlier și a doua față ignorate
+    assert np.abs(np.diff(est, 2)).max() < np.abs(np.diff(noisy, 2)).max() / 3  # mișcare lină, fără tremur
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         inp, out = Path(tmp, "input"), Path(tmp, "output")
@@ -44,10 +65,30 @@ def main():
         assert abs(info["start"] - 30) < 1.0, info
         assert min(info["start"] % 2.0, 2.0 - info["start"] % 2.0) < 0.1, f"nu e pe prima bătaie: {info}"
 
+        check_tracking()
         assert "refren x" in best_lines(["a", "refren x", "b", "refren x", "c"], 2)
 
+        clean = Path(tmp, "clean.mp4")
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30",
-                        "-t", "20", str(inp / "clip.mp4")], check=True)
+                        "-t", "12", str(clean)], check=True)
+        assert detect_bars(clean) is None
+        assert find_framing(clean, 0, 10) is None  # testsrc nu are fețe
+        # Crop care sare stânga -> dreapta între shot-uri: cadrul de la 4s trebuie să difere de cel de la 0s.
+        make_canvas(clean, Path(tmp, "framing.mp4"), 0, None, [(0.0, 3.0, 0.0, 0.0), (3.0, 6.0, 1.0, 1.0), (6.0, 12.0, 0.5, 0.5)])
+        frames = imageio_ffmpeg.read_frames(str(Path(tmp, "framing.mp4")))
+        next(frames)
+        grab = lambda: np.frombuffer(next(frames), np.uint8).reshape(1920, 1080, 3).astype(int)
+        first = grab()
+        for _ in range(30 * 4 - 2):
+            next(frames)
+        later = grab()
+        frames.close()
+        assert np.abs(first - later).mean() > 60, "crop-ul nu s-a mutat între shot-uri"  # fix: ~22, mutat: ~117
+        # Clip "cinematic": imagine 1280x544 cu bare negre arse sus/jos (88 px).
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "testsrc=size=1280x544:rate=30,pad=1280:720:0:88:black", "-t", "20", str(inp / "clip.mp4")],
+                       check=True)
+        assert detect_bars(inp / "clip.mp4") == "1280:544:0:88", detect_bars(inp / "clip.mp4")
         Image.new("RGB", (800, 800), "tomato").save(inp / "coperta.jpg")
         (inp / "versuri.lrc").write_text("[00:10.00]vers din strofă\n[00:30.00]asta e refrenul\n"
                                          "[00:34.00]îl cânți și tu\n[00:38.00]asta e refrenul\n[00:42.00]final\n")
@@ -60,8 +101,13 @@ def main():
         assert np.abs(sf.read(res / "hook_slowed_reverb.wav")[0]).max() <= 0.9
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "canvas.mp4"))[1] - 8) < 0.1
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "ugc.mp4"))[1] - 15) < 0.2
-        meta = next(imageio_ffmpeg.read_frames(str(res / "canvas.mp4")))
-        assert meta["size"] == (1080, 1920), meta["size"]
+        for name in ["canvas.mp4", "ugc.mp4"]:
+            frames = imageio_ffmpeg.read_frames(str(res / name))
+            meta = next(frames)
+            assert meta["size"] == (1080, 1920), meta["size"]
+            img = np.frombuffer(next(frames), np.uint8).reshape(1920, 1080, 3)
+            frames.close()
+            assert img[:40].mean() > 20 and img[-40:].mean() > 20, f"{name}: bare negre sus/jos"
     print("OK")
 
 

@@ -28,6 +28,11 @@ def download(url, folder):
         "noplaylist": True,
         "quiet": True,
         "noprogress": True,
+        "concurrent_fragment_downloads": 4,  # descarcă bucățile clipului în paralel
+        # YouTube mai taie conexiunea pe clipuri mari: reîncearcă și continuă din fișierul .part.
+        "retries": 10,
+        "fragment_retries": 10,
+        "continuedl": True,
         # YouTube cere un runtime JavaScript; fără el descărcarea e de câteva ori mai lentă.
         "js_runtimes": {"deno": {}, "node": {}},
     }

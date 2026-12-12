@@ -21,4 +21,11 @@ Apoi `./studio.sh` din rădăcina repo-ului (sau `cd studio && ../.venv/bin/pyth
 
 Fiecare etapă merge și singură: `hook.py`, `variants.py`, `canvas.py`, `carousel.py`, `ugc.py`, `captions.py` (vezi docstring-ul din capul fișierului).
 
-Calibrare hook „cu urechea”: `W_ENERGY` / `W_ONSET` și `BEATS_PER_BAR` din `hook.py`.
+Link YouTube: `./studio.sh "LINK"` (descarcă în `input/`, piesa veche se mută în `input/vechi/`).
+Refren ales manual: `./studio.sh --start 1:43`.
+
+Video: barele negre/albe arse în imagine se scot automat, crop-ul 9:16 se centrează pe fața artistului
+(YuNet, `models/`), upscale Lanczos + sharpen. Audio: toate fișierele `hook*.wav` la -14 LUFS, vârf max -1 dBFS.
+
+Calibrare hook: completează `refrene.txt` (unde începe refrenul în 3-4 piese), rulează `python calibrate.py`
+și pune în `hook.py` greutățile `W_ENERGY, W_ONSET, W_REPEAT` pe care le recomandă.
