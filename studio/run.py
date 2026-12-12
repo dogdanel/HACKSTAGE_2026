@@ -18,7 +18,7 @@ from captions import to_markdown, write_captions
 from carousel import make_carousel
 from hook import cut_hooks
 from ugc import make_ugc
-from variants import SLOW_DOWN, SPEED_UP, make_variants, normalize
+from variants import make_variants, normalize
 
 HERE = Path(__file__).parent
 KINDS = {
@@ -86,10 +86,6 @@ def main(inp, out_root, start=None, momente=3):
             jobs = [
                 render.submit(make_canvas, f["video"], out / "canvas.mp4", vstarts[0], bars, framings[0]),
                 render.submit(make_ugc, clip[0], out / "hook.wav", clip[1], out / "ugc.mp4", *clip[2:]),
-                render.submit(make_ugc, clip[0], out / "hook_slowed_reverb.wav", clip[1], out / "ugc_slowed_reverb.mp4",
-                              *clip[2:], speed=SLOW_DOWN, dreamy=True),
-                render.submit(make_ugc, clip[0], out / "hook_sped_up.wav", clip[1], out / "ugc_sped_up.mp4",
-                              *clip[2:], speed=SPEED_UP),
             ]
             jobs += [render.submit(make_ugc, f["video"], out / f"hook_{k}.wav", f["lyrics"], out / f"ugc_{k}.mp4",
                                    h["start"], vstarts[k - 1], bars, framings[k - 1])

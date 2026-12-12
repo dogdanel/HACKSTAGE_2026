@@ -106,13 +106,7 @@ def main():
         assert np.abs(sf.read(res / "hook_slowed_reverb.wav")[0]).max() <= 0.9
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "canvas.mp4"))[1] - 8) < 0.1
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "ugc.mp4"))[1] - 15) < 0.2
-        for name, audio in [("ugc_slowed_reverb.mp4", "hook_slowed_reverb.wav"), ("ugc_sped_up.mp4", "hook_sped_up.wav")]:
-            dur = imageio_ffmpeg.count_frames_and_secs(str(res / name))[1]
-            assert abs(dur - sf.info(res / audio).duration) < 0.2, (name, dur)
-        frames = list(imageio_ffmpeg.read_frames(str(res / "ugc_slowed_reverb.mp4")))
-        assert np.frombuffer(frames[-1], np.uint8).mean() < 15, "fade-ul pe coada de reverb lipsește"
-        assert np.frombuffer(frames[len(frames) // 3], np.uint8).mean() > 40  # dar clipul în sine nu e negru
-        for name in ["canvas.mp4", "ugc.mp4", "ugc_slowed_reverb.mp4", "ugc_sped_up.mp4"]:
+        for name in ["canvas.mp4", "ugc.mp4"]:
             frames = imageio_ffmpeg.read_frames(str(res / name))
             meta = next(frames)
             assert meta["size"] == (1080, 1920), meta["size"]
