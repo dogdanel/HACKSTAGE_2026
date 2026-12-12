@@ -21,6 +21,6 @@
 ## Amprenta Live și drepturile de autor
 
 - [Cum recunoaște piesa](index.html#cum-recunoaste): spectrogramă, vârfuri, perechi de vârfuri transformate în numere, potrivire după distanța în timp.
-- [Aplicația Amprenta Live](index.html#aplicatia): Android 4.4+, ascultă 12 s la fiecare 30 s în sală; APK la [media/amprenta-live.apk](media/amprenta-live.apk).
+- [Aplicația Amprenta Live](index.html#aplicatia): Android 5.0+, ascultă 12 s la fiecare 30 s în sală; APK la [media/amprenta-live.apk](media/amprenta-live.apk).
 - [De ce contează pentru drepturile de autor](index.html#drepturi): UCMR-ADA, CREDIDAM și UPFR împart banii din difuzări după listele raportate de posturi; Amprenta dă artistului o listă independentă.
 - [Pentru cluburi: fișa locației](index.html#cluburi): lista pieselor recunoscute în club de telefonul din sală, cu difuzări și ore; de tipărit, PDF sau CSV; câmpuri pentru organizator, CUI, eveniment și autori.
