@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+studio/input/*
+studio/output/*
+!studio/input/.gitkeep
+!studio/output/.gitkeep
+.DS_Store
