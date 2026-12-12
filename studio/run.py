@@ -18,7 +18,7 @@ from captions import to_markdown, write_captions
 from carousel import make_carousel
 from hook import cut_hooks
 from ugc import make_ugc
-from variants import SLOW_DOWN, SPEED_UP, make_variants, normalize
+from variants import make_variants, normalize
 
 HERE = Path(__file__).parent
 KINDS = {
