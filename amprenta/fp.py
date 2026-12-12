@@ -155,7 +155,7 @@ def fingerprint_png(S, p, path, seconds=20):
     sx, sy = W / max(n, 1), H / (FMAX - FMIN)
     for t, f in p[p[:, 0] < n]:
         x, yy = t * sx, H - f * sy
-        d.ellipse((x - 2, yy - 2, x + 2, yy + 2), fill=(198, 242, 78))
+        d.ellipse((x - 2, yy - 2, x + 2, yy + 2), fill=(183, 169, 133))
     img.save(path)
 
 

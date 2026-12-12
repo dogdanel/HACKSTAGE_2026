@@ -1,4 +1,4 @@
-"""Monitorizare radio: fiecare post e ascultat 10 s la fiecare 30 s, mostra se amprenteaza si se cauta in baza.
+"""Monitorizare radio si TV: fiecare post e ascultat 10 s la fiecare 30 s, mostra se amprenteaza si se cauta in baza.
 Porneste si dashboard-ul pe http://localhost:8040.
 
 Uz:
@@ -8,7 +8,7 @@ Uz:
 """
 from collections import Counter
 from urllib.parse import urlparse, parse_qs
-import argparse, json, os, random, re, subprocess, sys, threading, time, urllib.request
+import argparse, json, os, random, re, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp
 
@@ -57,7 +57,25 @@ class Monitor:
             self.c.execute(sql, args)
             self.c.commit()
 
+    def check(self, st, t0, y):
+        """Amprenteaza o mostra, cauta piesa, scrie difuzarea si starea postului."""
+        hs, _, _ = fp.fingerprint(y)
+        r = fp.match(hs, self.idx)
+        note = "liniste/vorba" if not hs else ""
+        if r and r["song_id"]:
+            key = (st["name"], r["song_id"])
+            if t0 - self.last.get(key, 0) > SAME_AIRING_S:
+                self.write("INSERT INTO detections VALUES(?,?,?,?,?)",
+                           (t0, st["name"], r["song_id"], r["score"], r["offset_s"]))
+            self.last[key] = t0
+            note = f"piesa #{r['song_id']} scor {r['score']}"
+        self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 1, note))
+
+    def fail(self, st, t0, e):
+        self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 0, str(e)[:120]))
+
     def listen(self, st):
+        """Radio: conectare noua la fiecare 30 s, 10 s de audio."""
         time.sleep(random.uniform(0, self.every))   # posturile nu pornesc toate odata
         while True:
             t0 = time.time()
@@ -66,25 +84,58 @@ class Monitor:
                     y = fp.decode(st["url"], self.window, timeout=self.window + 35)
                 if y.size < fp.SR * self.window * 0.8:
                     raise RuntimeError(f"doar {y.size / fp.SR:.1f} s audio")
-                hs, _, _ = fp.fingerprint(y)
-                r = fp.match(hs, self.idx)
-                note = "liniste/vorba" if not hs else ""
-                if r and r["song_id"]:
-                    key = (st["name"], r["song_id"])
-                    if t0 - self.last.get(key, 0) > SAME_AIRING_S:
-                        self.write("INSERT INTO detections VALUES(?,?,?,?,?)",
-                                   (t0, st["name"], r["song_id"], r["score"], r["offset_s"]))
-                    self.last[key] = t0
-                    note = f"piesa #{r['song_id']} scor {r['score']}"
-                self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 1, note))
+                self.check(st, t0, y)
             except Exception as e:
-                self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 0, str(e)[:120]))
+                self.fail(st, t0, e)
             time.sleep(max(1, self.every - (time.time() - t0)))
+
+    def listen_tv(self, st):
+        """TV: conexiune tinuta deschisa (HLS aduce oricum video+audio in aceleasi segmente, reconectarea dureaza ~60 s).
+        Din fluxul continuu se ia ultimele 10 s la fiecare 30 s."""
+        need = fp.SR * 2 * self.window
+        while True:
+            cmd = ["ffmpeg", "-v", "error", "-nostdin", "-user_agent", "Mozilla/5.0"]
+            if st.get("referer"):
+                cmd += ["-referer", st["referer"]]
+            cmd += ["-i", st["url"], "-vn", "-ac", "1", "-ar", str(fp.SR), "-f", "s16le", "-"]
+            errf = tempfile.TemporaryFile()   # nu PIPE: un stderr necitit umple bufferul si blocheaza ffmpeg
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errf)
+            buf, last = bytearray(), time.time()
+            while True:
+                chunk = p.stdout.read(fp.SR * 2)   # ~1 s de audio
+                if not chunk:
+                    break
+                buf += chunk
+                del buf[:-need]
+                if time.time() - last >= self.every and len(buf) >= need * 0.8:
+                    last = time.time()
+                    try:
+                        self.check(st, last, (fp.np.frombuffer(bytes(buf), "<i2").astype(fp.np.float32) / 32768.0))
+                    except Exception as e:
+                        self.fail(st, last, e)
+            p.kill()
+            p.wait()
+            errf.seek(0)
+            err = (errf.read().decode("utf-8", "replace").strip().splitlines() or ["stream oprit"])[-1]
+            errf.close()
+            self.fail(st, time.time(), err.replace("Error number -138 occurred", "serverul nu raspunde (timeout)"))
+            time.sleep(15)
+
+
+def tv_channels():
+    """Canalele TV de muzica, cu adresele oficiale din player-ele site-urilor lor (tv.json)."""
+    path = os.path.join(fp.HERE, "tv.json")
+    if not os.path.exists(path):
+        return []
+    return [{**c, "name": re.sub(r"\s*TV$", "", c["name"]) + " · TV"} for c in json.load(open(path, encoding="utf-8"))]
 
 
 def state():
     c = fp.db()
-    songs = [dict(zip(("id", "artist", "title", "seconds"), r)) for r in c.execute("SELECT id,artist,title,seconds FROM songs")]
+    songs = [dict(zip(("id", "artist", "title", "seconds", "source"), r)) for r in c.execute("SELECT id,artist,title,seconds,source FROM songs")]
+    for s in songs:   # id-ul clipului YouTube, pentru imaginea piesei
+        m = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", s.pop("source") or "")
+        s["yt"] = m.group(1) if m else None
     for s in songs:
         s["plays"], s["stations"] = c.execute(
             "SELECT count(*), count(DISTINCT station) FROM detections WHERE song_id=?", (s["id"],)).fetchone()
@@ -150,11 +201,54 @@ def add_song(url, artist, title):
     JOBS.pop(key, None)
 
 
+def report_csv(t_from, t_to, kind="rezumat", song_id=None):
+    """Raport CSV pentru Excel (separator ; si BOM, ca Excel-ul romanesc sa-l deschida direct).
+    rezumat = cate difuzari are fiecare piesa pe fiecare post; difuzari = fiecare detectie cu ora ei."""
+    import csv, io
+    c = fp.db()
+    where, args = "d.ts >= ? AND d.ts < ? AND d.score >= 0", [t_from, t_to]
+    if song_id:
+        where += " AND d.song_id = ?"
+        args.append(song_id)
+    day = lambda ts: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))
+    out = io.StringIO()
+    w = csv.writer(out, delimiter=";")
+    if kind == "difuzari":
+        w.writerow(["Data si ora", "Artist", "Piesa", "Post", "Minutul din piesa", "Scor potrivire"])
+        for ts, artist, title, st, off, score in c.execute(
+                f"SELECT d.ts,s.artist,s.title,d.station,d.offset_s,d.score FROM detections d JOIN songs s ON s.id=d.song_id WHERE {where} ORDER BY d.ts", args):
+            w.writerow([day(ts), artist, title, st, f"{int(off // 60)}:{int(off % 60):02d}", score])
+    else:
+        w.writerow(["Artist", "Piesa", "Post", "Difuzari", "Prima difuzare", "Ultima difuzare"])
+        for artist, title, st, n, a, b in c.execute(
+                f"SELECT s.artist,s.title,d.station,COUNT(*),MIN(d.ts),MAX(d.ts) FROM detections d JOIN songs s ON s.id=d.song_id "
+                f"WHERE {where} GROUP BY d.song_id,d.station ORDER BY s.artist,s.title,COUNT(*) DESC", args):
+            w.writerow([artist, title, st, n, day(a), day(b)])
+    return "﻿" + out.getvalue()
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=os.path.join(fp.HERE, "static"), **k)
 
     def do_GET(self):
+        if self.path.startswith("/api/export?"):
+            q = parse_qs(urlparse(self.path).query)
+            try:
+                a, b = float(q["from"][0]), float(q["to"][0])
+                kind = q.get("kind", ["rezumat"])[0]
+                sid = int(q["id"][0]) if "id" in q else None
+                assert 0 < b - a <= 366 * 86400 and kind in ("rezumat", "difuzari")
+            except (KeyError, ValueError, AssertionError):
+                return self.send_error(400, "from si to (secunde epoch), kind=rezumat|difuzari, id optional")
+            body = report_csv(a, b, kind, sid).encode("utf-8")
+            name = f"amprenta-{kind}-{time.strftime('%Y%m%d', time.localtime(a))}-{time.strftime('%Y%m%d', time.localtime(b))}.csv"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if self.path.startswith("/api/state") or self.path.startswith("/api/song?"):
             if self.path.startswith("/api/song?"):
                 q = parse_qs(urlparse(self.path).query)
@@ -196,6 +290,7 @@ class Handler(SimpleHTTPRequestHandler):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0, help="0 = toate posturile")
+    ap.add_argument("--no-tv", action="store_true", help="fara canalele TV din tv.json")
     ap.add_argument("--parallel", type=int, default=150, help="capturi simultane")
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--port", type=int, default=8040)
@@ -206,7 +301,10 @@ def main():
         print("Atentie: baza de amprente e goala, ruleaza intai fp.py add ...")
     for st in sts:
         threading.Thread(target=m.listen, args=(st,), daemon=True).start()
-    print(f"{len(sts)} posturi monitorizate, 10 s la fiecare 30 s, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
+    tv = [] if args.no_tv else tv_channels()
+    for st in tv:
+        threading.Thread(target=m.listen_tv, args=(st,), daemon=True).start()
+    print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, 10 s la fiecare 30 s, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
     ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
 
 

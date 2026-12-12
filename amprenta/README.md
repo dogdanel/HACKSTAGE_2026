@@ -1,4 +1,4 @@
-# Amprenta: piesele tale la radio, live
+# Amprenta: piesele tale la radio și TV, live
 
 Modulul ia o piesă, îi face amprenta audio, apoi ascultă posturile de radio online din România. Fiecare post e ascultat 10 secunde la fiecare 30 de secunde. Dacă piesa e difuzată, apare în dashboard cu postul, ora și momentul din piesă.
 
@@ -24,7 +24,21 @@ Pe Windows, setează `$env:PYTHONUTF8 = "1"` înainte, pentru diacritice.
 - **Adaugă piesă**: link YouTube, artist și titlu. Piesa intră în căutare în cel mult 30 s.
 - Animațiile (Motion 12, inclus local în `static/vendor/`) apar doar la date noi: rândul care intră în jurnal, linia nouă pe bandă, cifra care se schimbă. Se opresc când sistemul cere mișcare redusă.
 
-API local: `GET /api/state`, `GET /api/song?id=&from=&to=` (secunde epoch), `POST /api/songs` (JSON, doar linkuri YouTube).
+## Date și rapoarte
+
+Tot ce prinde monitorul se salvează în `data/amprente.db` (SQLite): piesele, amprentele, fiecare difuzare (ora, postul, minutul din piesă, scorul) și starea fiecărui post. Datele rămân după oprire și repornire.
+
+Raportul se exportă CSV (separator `;`, UTF-8 cu BOM, se deschide direct în Excel):
+- sus pe pagină: toate piesele, pe 24 h, 7 zile, 30 de zile sau un an;
+- în panoul unei piese: doar piesa respectivă, pe perioada aleasă acolo (inclusiv o zi anume).
+
+Două feluri: **Rezumat** (artist, piesă, post, număr de difuzări, prima și ultima) și **Difuzări** (fiecare detecție cu data și ora).
+
+## TV
+
+Canalele TV de muzică sunt în `tv.json`, cu adresele HLS din player-ele oficiale ale posturilor (Kiss TV, Magic TV, Rock TV, Atomic TV, Tele7music, Party Mix, Taraf TV, Favorit TV, Etno TV, TV AS). Se ascultă doar sunetul (`-vn`), dar HLS descarcă și video (2-5 Mbps pe canal). Pe o rețea obișnuită, rulează cu `--parallel 40` ca radioul să lase loc TV-ului, sau `--no-tv`.
+
+API local: `GET /api/state`, `GET /api/song?id=&from=&to=` (secunde epoch), `GET /api/export?from=&to=&kind=rezumat|difuzari[&id=]` (CSV), `POST /api/songs` (JSON, doar linkuri YouTube).
 
 ## Cum funcționează
 

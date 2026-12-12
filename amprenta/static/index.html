@@ -3,221 +3,214 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Amprenta · piesele noastre la radio, live</title>
+<title>Amprenta · piesele tale la radio și TV, live</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* Stil: true-black-flat (taste-skill, seed 411401034). Inaltimea vine din luminozitate (#000 > #111 > #2a2a2a),
-   culoarea de date (lime) apare doar pe amprente si pe difuzari. Grila: 2fr + 1fr cu un singur gap de 14px. */
+/* Directie: apropiata de globalrecords.com/our-artists (cerinta userului): sol aproape negru #0f0f0f, titluri Montserrat 800
+   cu majuscule, text Helvetica, accent auriu #b7a985, grila de portrete lipite. Aurul e culoarea de date: difuzari, amprente.
+   Nu folosim numele sau logo-ul Global Records. */
 :root {
-  --ground:#000; --surface:#111; --raised:#2a2a2a; --rule:#1a1a1a; --control:#444;
-  --text:#fff; --muted:#b4b4b4; --faint:#949494; --data:#c6f24e; --negative:#e5484d;
-  --radius-card:20px; --gap:14px; --pad:22px; --row:80px;
-  --fs-title:24px; --fs-section:16px; --fs-kpi:24px; --fs-body:14px; --fs-small:12px;
-  --ease:cubic-bezier(.16,1,.3,1);
+  --ground:#0f0f0f; --surface:#171717; --raised:#262626; --rule:#1f1f1f; --control:#3a3a3a;
+  --text:#fdfdfd; --muted:#c4c4c4; --faint:#9a9a9a; --gold:#b7a985; --gold-fill:#a69467; --negative:#e5566f;
+  --display:"Montserrat", "Helvetica Neue", Arial, sans-serif; --body:Helvetica, Arial, sans-serif;
+  --pad:24px; --gap:6px; --edge:clamp(16px, 3vw, 40px);
 }
 * { box-sizing:border-box; margin:0; padding:0; }
 html { background:var(--ground); color-scheme:dark; scrollbar-color:var(--control) var(--ground); }
-body { font:400 var(--fs-body)/1.45 "Inter", system-ui, sans-serif; color:var(--text); -webkit-font-smoothing:antialiased; }
-::selection { background:var(--control); color:var(--text); }
-:focus-visible { outline:2px solid var(--text); outline-offset:3px; border-radius:6px; }
+body { font:400 15px/1.5 var(--body); color:var(--text); -webkit-font-smoothing:antialiased; }
+::selection { background:var(--gold); color:#111; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
 .num { font-variant-numeric:tabular-nums; }
+.disp { font-family:var(--display); }
 
 /* bara de sus */
-.top { height:64px; display:flex; align-items:center; gap:24px; padding:0 29px; border-bottom:1px solid var(--rule); }
-.brand { display:flex; align-items:center; gap:10px; font-weight:600; font-size:16px; }
-.brand svg { width:26px; height:26px; }
-.scope { color:var(--muted); }
-.live { margin-left:auto; color:var(--muted); display:flex; align-items:center; gap:8px; }
+.top { position:sticky; top:0; z-index:4; height:72px; display:flex; align-items:center; gap:28px; padding:0 var(--edge); background:var(--ground); }
+.brand { display:flex; align-items:center; gap:10px; font:800 20px/1 var(--display); letter-spacing:.02em; text-transform:uppercase; }
+.brand svg { width:28px; height:28px; }
+.live { margin-left:auto; color:var(--muted); display:flex; align-items:center; gap:9px; font-size:14px; }
 .live i { width:8px; height:8px; border-radius:50%; background:var(--faint); }
-.live.on i { background:var(--data); }
-.top .sep { align-self:stretch; width:1px; background:var(--rule); }
-.btn { height:36px; padding:0 18px; border-radius:999px; border:0; background:var(--text); color:#000; font:500 14px/1 inherit; font-family:inherit; cursor:pointer; transition:transform .15s var(--ease), background .15s; }
-.btn:hover { background:#e6e6e6; }
+.live.on i { background:var(--gold); }
+.btn { height:40px; padding:0 20px; border:0; border-radius:0; background:var(--gold-fill); color:#191919; font:500 14px/1 var(--body); cursor:pointer; transition:background .15s, transform .15s cubic-bezier(.16,1,.3,1); }
+.btn:hover { background:var(--gold); }
 .btn:active { transform:scale(.97); }
 .btn.quiet { background:var(--raised); color:var(--text); }
 .btn.quiet:hover { background:var(--control); }
 .btn:disabled { opacity:.5; cursor:default; }
 
-/* panza */
-main { padding:28px 29px 40px; display:grid; gap:var(--gap); grid-template-columns:minmax(0,2fr) minmax(0,1fr); }
-.head { grid-column:1/-1; display:flex; align-items:flex-end; justify-content:space-between; gap:24px; padding-bottom:10px; }
-h1 { font-size:var(--fs-title); font-weight:600; letter-spacing:-.01em; }
-.finding { color:var(--muted); margin-top:6px; font-size:15px; }
-.finding b { color:var(--text); font-weight:500; }
-.kpis { display:flex; gap:32px; }
-.kpi span { display:block; font-size:var(--fs-kpi); font-weight:500; line-height:1.1; }
-.kpi small { color:var(--faint); font-size:var(--fs-small); }
-.kpi.hit span { color:var(--data); }
-.card { background:var(--surface); border-radius:var(--radius-card); padding:var(--pad); min-width:0; }
-.card h2 { font-size:var(--fs-section); font-weight:600; display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:14px; }
-#feed { display:flex; flex-direction:column; min-height:0; }
-#feed ol { flex:1 1 0; min-height:0; }
-.card h2 small { font-size:var(--fs-small); font-weight:400; color:var(--faint); }
+/* deschiderea: titlul mare si cifrele */
+.hero { padding:56px var(--edge) 40px; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:32px; align-items:end; }
+h1 { font:800 clamp(44px, 6.4vw, 96px)/.92 var(--display); text-transform:uppercase; letter-spacing:-.01em; }
+.finding { color:var(--muted); font-size:17px; max-width:56ch; margin-top:20px; letter-spacing:.02em; }
+.finding b { color:var(--text); font-weight:700; }
+.kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:24px; }
+.kpi span { display:block; font:500 clamp(32px, 3.6vw, 52px)/1 var(--display); }
+.kpi small { display:block; color:var(--faint); font-size:13px; margin-top:8px; }
+.kpi.hit span { color:var(--gold); }
 
-/* piesele pe ultimele 2 ore: semnatura ecranului */
-.song { display:grid; grid-template-columns:150px minmax(180px,1.3fr) minmax(0,2fr) 92px; gap:18px; align-items:center; height:var(--row); }
-.song + .song { border-top:1px solid var(--rule); }
-.song img { width:150px; height:52px; object-fit:cover; object-position:left center; border-radius:10px; background:var(--raised); display:block; }
-.song .t { font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.song .a { color:var(--muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.lane { position:relative; height:36px; }
-.lane::before { content:""; position:absolute; left:0; right:0; top:50%; height:1px; background:var(--raised); }
-.mark { position:absolute; top:4px; width:3px; height:28px; margin-left:-1px; border-radius:2px; background:var(--data); transform-origin:50% 100%; }
-.count { text-align:right; }
-.count b { display:block; font-size:var(--fs-kpi); font-weight:500; line-height:1.05; }
-.count small { color:var(--faint); font-size:var(--fs-small); }
-.count.zero b { color:var(--faint); }
-.axis { display:grid; grid-template-columns:150px minmax(180px,1.3fr) minmax(0,2fr) 92px; gap:18px; color:var(--faint); font-size:var(--fs-small); padding-top:8px; border-top:1px solid var(--rule); }
-.axis div:nth-child(3) { display:flex; justify-content:space-between; }
-.song.pending { color:var(--muted); }
-.song.pending .shimmer { width:150px; height:52px; border-radius:10px; background:var(--raised); }
-.song.failed .a { color:var(--negative); }
+/* grila de piese, ca grila de artisti */
+h2 { font:500 clamp(24px, 2.4vw, 34px)/1.1 var(--display); margin-bottom:18px; display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
+h2 small { font:400 13px/1.3 var(--body); color:var(--faint); }
+@media (max-width:600px) { h2 { flex-wrap:wrap; } h2 small { flex-basis:100%; } }
+.songs-wrap { padding:0 var(--edge); }
+#songs { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:var(--gap); }
+.tile { position:relative; aspect-ratio:4/5; overflow:hidden; background:var(--surface); cursor:pointer; outline-offset:-2px; }
+.tile img.cover { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scale(1.34); transition:transform .6s cubic-bezier(.16,1,.3,1), filter .3s; filter:saturate(.9); }  /* hqdefault are benzi negre de 12,5% sus si jos: scale le taie */
+.tile:hover img.cover { transform:scale(1.39); filter:saturate(1.05); }
+.tile .info { position:absolute; left:0; right:0; bottom:0; padding:14px 14px 12px; background:rgba(10,10,10,.82); }
+.tile .t { font:700 15px/1.2 var(--display); text-transform:uppercase; letter-spacing:.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tile .a { color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tile .count { position:absolute; top:12px; right:12px; min-width:40px; height:40px; padding:0 10px; display:grid; place-items:center; background:rgba(10,10,10,.82); font:700 18px/1 var(--display); }
+.tile .count.hit { background:var(--gold-fill); color:#191919; }
+.lane { position:relative; height:14px; margin-top:10px; }
+.lane::before { content:""; position:absolute; left:0; right:0; top:50%; height:1px; background:var(--control); }
+.mark { position:absolute; top:0; width:3px; height:14px; margin-left:-1px; background:var(--gold); transform-origin:50% 100%; }
+.tile.sel { outline:2px solid var(--gold); }
+.tile.pending { cursor:default; display:grid; align-content:end; padding:14px; }
+.tile.pending .a { white-space:normal; }
+.tile.failed .a { color:var(--negative); }
+.exp { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:24px; grid-column:1/-1; }
+.exp span { color:var(--faint); font-size:13px; margin-right:6px; }
+.exp select { height:40px; padding:0 12px; border:0; background:var(--raised); color:var(--text); font:inherit; font-size:14px; }
+a.btn { display:inline-flex; align-items:center; text-decoration:none; }
+.legend { color:var(--faint); font-size:13px; margin-top:12px; }
 
-/* jurnalul de difuzari */
-#feed ol { list-style:none; overflow:auto; }
-#feed li { display:grid; grid-template-columns:44px 1fr; gap:12px; padding:11px 0; }
-#feed li + li { border-top:1px solid var(--rule); }
-#feed time { color:var(--faint); padding-top:1px; }
-#feed .s { font-weight:500; }
-#feed .m { color:var(--muted); font-size:13px; }
-.empty { color:var(--muted); line-height:1.55; }
-.empty b { color:var(--text); font-weight:500; }
-
-/* posturile */
-#stations { grid-column:1/-1; }
-.chips { display:flex; flex-wrap:wrap; gap:6px; }
-.chip { display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 12px; border-radius:999px; background:var(--raised); color:var(--muted); font-size:13px; white-space:nowrap; }
+/* jurnal si posturi */
+.lower { padding:64px var(--edge) 72px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:48px; }
+#feed ol { list-style:none; max-height:520px; overflow:auto; }
+#feed li { display:grid; grid-template-columns:54px 1fr; gap:14px; padding:14px 0; border-top:1px solid var(--rule); }
+#feed time { color:var(--gold); font:500 15px/1.4 var(--display); }
+#feed .s { font:700 14px/1.35 var(--display); text-transform:uppercase; }
+#feed .m { color:var(--muted); font-size:14px; }
+.empty { color:var(--muted); line-height:1.6; max-width:52ch; }
+.empty b { color:var(--text); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; max-height:520px; overflow:auto; }
+.chip { display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 12px; background:var(--surface); color:var(--muted); font-size:13px; white-space:nowrap; }
 .chip i { width:6px; height:6px; border-radius:50%; background:var(--muted); }
 .chip.off { background:transparent; color:var(--faint); box-shadow:inset 0 0 0 1px var(--raised); }
 .chip.off i { background:transparent; box-shadow:inset 0 0 0 1px var(--faint); }
-.chip.hit { color:var(--text); }
-.chip.hit i { background:var(--data); }
-
-/* adaugare piesa */
-dialog { margin:auto; width:min(460px, calc(100vw - 32px)); background:var(--surface); color:var(--text); border:0; border-radius:var(--radius-card); padding:var(--pad); box-shadow:0 24px 60px rgba(0,0,0,.7); }
-dialog::backdrop { background:rgba(0,0,0,.6); }
-dialog h2 { font-size:18px; font-weight:600; margin-bottom:6px; }
-dialog p { color:var(--muted); margin-bottom:16px; }
-label { display:block; font-size:13px; color:var(--muted); margin-bottom:12px; }
-input { display:block; width:100%; height:40px; margin-top:6px; padding:0 14px; border-radius:12px; border:0; background:var(--raised); color:var(--text); font:inherit; }
-input::placeholder { color:var(--faint); }
-.actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }
-.err { color:var(--negative); min-height:20px; font-size:13px; }
+.chip.hit { color:#191919; background:var(--gold-fill); }
+.chip.hit i { background:#191919; }
+.chip.tv { font-weight:700; }
+.filters { display:flex; gap:6px; margin-bottom:14px; }
 
 /* panoul piesei */
-.song[data-id] { cursor:pointer; border-radius:12px; transition:background .15s; margin:0 -10px; padding-left:10px; padding-right:10px; }
-.song[data-id]:hover { background:#181818; }
-.song[data-id].sel { background:var(--raised); }
-.scrim { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:5; }
-#panel { position:fixed; top:8px; right:8px; bottom:8px; width:min(520px, calc(100vw - 16px)); background:var(--surface); border-radius:var(--radius-card); z-index:6; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,.7); }
+.scrim { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:5; }
+#panel { position:fixed; top:0; right:0; bottom:0; width:min(560px, 100vw); background:var(--surface); z-index:6; display:flex; flex-direction:column; box-shadow:-24px 0 60px rgba(0,0,0,.6); }
 #panel[hidden], .scrim[hidden] { display:none; }
-.p-head { display:grid; grid-template-columns:120px 1fr auto; gap:14px; align-items:center; padding:var(--pad); }
-.p-head img { width:120px; height:44px; object-fit:cover; object-position:left center; border-radius:10px; display:block; }
-.p-head h2 { font-size:18px; font-weight:600; margin:0; display:block; }
-.p-head p { color:var(--muted); }
-.p-body { overflow:auto; padding:0 var(--pad) var(--pad); }
-.seg { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:18px; }
-.seg button { height:32px; padding:0 14px; border-radius:999px; border:0; background:transparent; color:#bbb; font:500 13px/1 inherit; font-family:inherit; cursor:pointer; transition:background .15s, color .15s; }
-.seg button:hover { color:var(--text); background:#1c1c1c; }
-.seg button[aria-pressed="true"] { background:var(--raised); color:var(--text); }
-.seg input { width:auto; height:32px; margin:0; padding:0 12px; border-radius:999px; font-size:13px; color-scheme:dark; }
-.seg input.on { box-shadow:inset 0 0 0 1px var(--text); }
-.p-kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--gap); margin-bottom:20px; }
-.p-kpis div { background:var(--raised); border-radius:14px; padding:12px 14px; }
-.p-kpis b { display:block; font-size:var(--fs-kpi); font-weight:500; line-height:1.1; }
-.p-kpis small { color:var(--muted); font-size:var(--fs-small); }
-.pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:500; margin-top:2px; }
-.pill.up { background:#222a10; color:var(--data); }
-.pill.down { background:#2c1a20; color:#e5566f; }
-.pill.flat { background:#222; color:var(--text); }
-.p-sec { font-size:14px; font-weight:600; margin:0 0 10px; display:flex; justify-content:space-between; }
-.p-sec small { color:var(--faint); font-weight:400; font-size:var(--fs-small); }
-.chart { width:100%; height:130px; display:block; margin-bottom:6px; }
-.chart rect.b { fill:var(--data); }
-.chart rect.z { fill:var(--raised); }
-.chart text { fill:var(--faint); font-size:11px; font-family:inherit; }
-.ranks { list-style:none; margin-top:20px; }
-.ranks li { display:grid; grid-template-columns:22px minmax(0,1fr) 44px 52px; gap:10px; align-items:center; padding:9px 0; }
-.ranks li + li { border-top:1px solid var(--rule); }
+.p-cover { position:relative; height:220px; flex:none; overflow:hidden; background:#000; }
+.p-cover img { width:100%; height:100%; object-fit:cover; opacity:.7; }
+.p-cover .txt { position:absolute; left:var(--pad); right:var(--pad); bottom:18px; }
+.p-cover h2 { font:800 34px/1 var(--display); text-transform:uppercase; margin:0; display:block; }
+.p-cover p { color:var(--muted); margin-top:6px; }
+#p-close { position:absolute; top:16px; right:16px; }
+.p-body { overflow:auto; padding:var(--pad); }
+.p-fp { width:100%; height:60px; object-fit:cover; object-position:left center; display:block; margin-bottom:6px; }
+.p-fpcap { color:var(--faint); font-size:12px; margin-bottom:22px; }
+.seg { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:22px; }
+.seg button { height:34px; padding:0 14px; border:0; border-radius:0; background:var(--raised); color:var(--muted); font:500 13px/1 var(--body); cursor:pointer; transition:background .15s, color .15s; }
+.seg button:hover { color:var(--text); background:var(--control); }
+.seg button[aria-pressed="true"] { background:var(--gold-fill); color:#191919; }
+.seg input { height:34px; padding:0 10px; border:0; background:var(--raised); color:var(--text); font:inherit; font-size:13px; color-scheme:dark; }
+.seg input.on { box-shadow:inset 0 0 0 2px var(--gold); }
+.p-kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin-bottom:26px; }
+.p-kpis div { background:var(--raised); padding:14px; }
+.p-kpis b { display:block; font:500 30px/1.05 var(--display); }
+.p-kpis small { color:var(--muted); font-size:12px; }
+.pill { display:inline-block; padding:4px 10px; font:700 13px/1.2 var(--display); text-transform:uppercase; }
+.pill.up { background:var(--gold-fill); color:#191919; }
+.pill.down { background:#3a1d24; color:#f08aa0; }
+.pill.flat { background:var(--control); color:var(--text); }
+.p-sec { font:700 14px/1.2 var(--display); text-transform:uppercase; letter-spacing:.02em; margin:0 0 12px; display:flex; justify-content:space-between; gap:12px; }
+.p-sec small { color:var(--faint); font:400 12px/1.2 var(--body); text-transform:none; letter-spacing:0; }
+.chart { width:100%; height:130px; display:block; }
+.chart rect.b { fill:var(--gold); }
+.chart rect.z { fill:var(--control); }
+.chart text { fill:var(--faint); font-size:11px; font-family:var(--body); }
+.ranks { list-style:none; }
+.ranks li { display:grid; grid-template-columns:24px minmax(0,1fr) 44px 52px; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--rule); }
 .ranks .r { color:var(--faint); }
-.ranks .n { text-align:right; font-weight:500; }
+.ranks .n { text-align:right; font:700 16px/1 var(--display); }
 .ranks .d { text-align:right; color:var(--faint); font-size:12px; }
-.ranks .bar { height:4px; border-radius:2px; background:var(--data); margin-top:6px; transform-origin:0 50%; }
+.ranks .bar { height:4px; background:var(--gold); margin-top:7px; transform-origin:0 50%; }
 .ranks .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-@media (max-width:1100px) {
-  .song, .axis { grid-template-columns:110px minmax(0,1fr) 70px; }
-  .song .lane, .axis div:nth-child(3) { grid-column:1/-1; grid-row:2; }
-  .song { height:auto; padding:12px 0; row-gap:10px; }
-  .song img, .song .shimmer { width:110px; height:44px; }
-  .axis div:nth-child(1), .axis div:nth-child(2), .axis div:nth-child(4) { display:none; }
+/* adaugare piesa */
+dialog { margin:auto; width:min(480px, calc(100vw - 32px)); background:var(--surface); color:var(--text); border:0; padding:28px; box-shadow:0 24px 60px rgba(0,0,0,.7); }
+dialog::backdrop { background:rgba(0,0,0,.65); }
+dialog h2 { font:800 24px/1.1 var(--display); text-transform:uppercase; display:block; margin-bottom:10px; }
+dialog p { color:var(--muted); margin-bottom:18px; }
+label { display:block; font-size:13px; color:var(--muted); margin-bottom:12px; }
+input { display:block; width:100%; height:42px; margin-top:6px; padding:0 14px; border:0; background:var(--raised); color:var(--text); font:inherit; }
+input::placeholder { color:var(--faint); }
+.actions { display:flex; justify-content:flex-end; gap:6px; margin-top:20px; }
+.err { color:var(--negative); min-height:20px; font-size:13px; }
+
+@media (max-width:900px) {
+  .hero, .lower { grid-template-columns:1fr; }
+  .hero { padding-top:32px; }
+  #songs { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .live span { display:none; }
 }
-@media (max-width:820px) {
-  .song, .axis { grid-template-columns:64px minmax(0,1fr) 64px; gap:12px; }
-  .song img, .song .shimmer { width:64px; height:40px; }
-  .song .t, .song .a { white-space:normal; }
-  .count small { display:none; }
-  main { grid-template-columns:1fr; padding:20px 16px 32px; }
-  .top { padding:0 16px; gap:12px; }
-  .scope, .live span { display:none; }
-  .head { flex-direction:column; align-items:flex-start; }
-  .kpis { gap:24px; }
-}
+@media (prefers-reduced-motion: reduce) { .tile img.cover, .btn { transition:none; } }
 </style>
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <!-- semnul: cinci varfuri dintr-o constelatie, legate in perechi, cum lucreaza amprenta -->
-    <svg viewBox="0 0 26 26" aria-hidden="true"><g stroke="#949494" stroke-width="1.2"><path d="M4 18 L10 7 M10 7 L15 15 M15 15 L22 5 M15 15 L20 21"/></g><g fill="#c6f24e"><circle cx="4" cy="18" r="2.4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="15" r="2.4"/><circle cx="22" cy="5" r="2.4"/><circle cx="20" cy="21" r="2.4"/></g></svg>
+    <svg viewBox="0 0 26 26" aria-hidden="true"><g stroke="#9a9a9a" stroke-width="1.2"><path d="M4 18 L10 7 M10 7 L15 15 M15 15 L22 5 M15 15 L20 21"/></g><g fill="#b7a985"><circle cx="4" cy="18" r="2.4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="15" r="2.4"/><circle cx="22" cy="5" r="2.4"/><circle cx="20" cy="21" r="2.4"/></g></svg>
     Amprenta
   </div>
-  <div class="scope">HACKSTAGE 2026 · topul Media Forest, săptămâna 49</div>
   <div class="live" id="live"><i></i><span id="live-t">Pornesc monitorul…</span></div>
-  <div class="sep"></div>
   <button class="btn" id="add">Adaugă piesă</button>
 </header>
 
-<main>
-  <div class="head">
-    <div>
-      <h1>Piesele noastre la radio, live</h1>
-      <p class="finding" id="finding">Aștept primele mostre de pe posturi.</p>
-    </div>
-    <div class="kpis">
-      <div class="kpi hit"><span class="num" id="k-plays">0</span><small>difuzări în ultimele 2 ore</small></div>
-      <div class="kpi"><span class="num" id="k-st">0</span><small>posturi care răspund</small></div>
-      <div class="kpi"><span class="num" id="k-songs">0</span><small>piese urmărite</small></div>
-    </div>
+<section class="hero" aria-labelledby="h1">
+  <div>
+    <h1 id="h1">Piesele tale<br>la radio și TV</h1>
+    <p class="finding" id="finding">Aștept primele mostre de pe posturi.</p>
   </div>
+  <div class="kpis">
+    <div class="kpi hit"><span class="num" id="k-plays">0</span><small>difuzări în ultimele 2 ore</small></div>
+    <div class="kpi"><span class="num" id="k-st">0</span><small>posturi care răspund acum</small></div>
+    <div class="kpi"><span class="num" id="k-songs">0</span><small>piese urmărite</small></div>
+    <div class="exp" role="group" aria-label="Raport pentru toate piesele"><span>Raport, toate piesele:</span>
+      <select id="exp-p" aria-label="Perioada raportului"><option value="1">ultimele 24 h</option><option value="7" selected>ultimele 7 zile</option><option value="30">ultimele 30 de zile</option><option value="365">ultimul an</option></select>
+      <a class="btn" id="exp-sum" download>Rezumat CSV</a><a class="btn quiet" id="exp-all" download>Difuzări CSV</a></div>
+  </div>
+</section>
 
-  <section class="card" id="songs-card" aria-labelledby="h-songs">
-    <h2 id="h-songs">Ultimele 2 ore, pe piese <small>fiecare linie e o difuzare găsită</small></h2>
-    <div id="songs"></div>
-    <div class="axis num"><div></div><div></div><div><span>acum 2 h</span><span>acum 1 h</span><span>acum</span></div><div></div></div>
-  </section>
+<section class="songs-wrap" aria-labelledby="h-songs">
+  <h2 id="h-songs">Piese urmărite <small>Apasă pe o piesă pentru posturi, perioade și trend</small></h2>
+  <div id="songs"></div>
+  <p class="legend">Cifra din colț: difuzări în ultimele 2 ore. Linia de sub titlu: ultimele 2 ore, fiecare semn auriu e o difuzare.</p>
+</section>
 
-  <section class="card" id="feed" aria-labelledby="h-feed">
+<div class="lower">
+  <section id="feed" aria-labelledby="h-feed">
     <h2 id="h-feed">Difuzări găsite <small>cele mai noi sus</small></h2>
     <ol aria-live="polite"></ol>
-    <p class="empty" id="feed-empty">Încă nicio difuzare. <b>Fiecare post e ascultat 10 s la fiecare 30 s</b>, iar mostra se compară cu amprentele din stânga.</p>
+    <p class="empty" id="feed-empty">Încă nicio difuzare. <b>Fiecare post de radio e ascultat 10 s la fiecare 30 s</b>, canalele TV continuu, iar mostra se compară cu amprentele pieselor.</p>
   </section>
-
-  <section class="card" id="stations" aria-labelledby="h-st">
+  <section id="stations" aria-labelledby="h-st">
     <h2 id="h-st">Posturi ascultate <small id="st-sum"></small></h2>
+    <div class="filters" id="filters" role="group" aria-label="Ce posturi arăt">
+      <button class="btn quiet" data-f="all" aria-pressed="true">Toate</button><button class="btn quiet" data-f="tv" aria-pressed="false">Doar TV</button><button class="btn quiet" data-f="hit" aria-pressed="false">Cu piesele noastre</button><button class="btn quiet" data-f="off" aria-pressed="false">Fără audio</button>
+    </div>
     <div class="chips" id="chips"></div>
   </section>
-</main>
+</div>
 
 <div class="scrim" id="scrim" hidden></div>
 <aside id="panel" hidden aria-labelledby="p-title" role="dialog" aria-modal="true">
-  <div class="p-head">
-    <img id="p-img" alt="">
-    <div><h2 id="p-title"></h2><p id="p-artist"></p></div>
+  <div class="p-cover">
+    <img id="p-cover" alt="">
+    <div class="txt"><h2 id="p-title"></h2><p id="p-artist"></p></div>
     <button class="btn quiet" id="p-close">Închide</button>
   </div>
   <div class="p-body">
+    <img class="p-fp" id="p-img" alt="">
+    <p class="p-fpcap">Amprenta piesei: spectrograma primelor 20 s și vârfurile după care e recunoscută.</p>
     <div class="seg" id="seg" role="group" aria-label="Perioada">
       <button data-p="today">Azi</button><button data-p="24h" aria-pressed="true">24 h</button><button data-p="7d">7 zile</button><button data-p="30d">30 zile</button>
       <input type="date" id="p-day" aria-label="Altă zi">
@@ -229,15 +222,16 @@ input::placeholder { color:var(--faint); }
     </div>
     <h3 class="p-sec">Difuzări în timp <small id="p-bucket"></small></h3>
     <svg class="chart" id="p-chart" role="img" aria-label="Difuzări pe intervale"></svg>
-    <h3 class="p-sec" style="margin-top:22px">Posturile, după numărul de difuzări <small>față de perioada anterioară</small></h3>
+    <h3 class="p-sec" style="margin-top:26px">Posturile, după numărul de difuzări <small>față de perioada anterioară</small></h3>
     <ol class="ranks" id="p-ranks"></ol>
+    <div class="exp" style="margin-top:20px"><span>Raport pentru perioada aleasă:</span><a class="btn" id="p-exp-sum" download>Rezumat CSV</a><a class="btn quiet" id="p-exp-all" download>Difuzări CSV</a></div>
     <p class="empty" id="p-empty" hidden>Niciun post n-a difuzat piesa în perioada aleasă. Alege o perioadă mai lungă sau altă zi.</p>
   </div>
 </aside>
 
 <dialog id="dlg" aria-labelledby="dlg-h">
   <form id="form" method="dialog">
-    <h2 id="dlg-h">Adaugă o piesă de urmărit</h2>
+    <h2 id="dlg-h">Adaugă o piesă</h2>
     <p>Iau audio-ul de pe YouTube, îi fac amprenta și îl șterg. În cel mult 30 s piesa intră în căutare pe toate posturile.</p>
     <label>Link YouTube<input name="url" required placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
     <label>Artist<input name="artist" required maxlength="120" autocomplete="off"></label>
@@ -255,102 +249,128 @@ const move = (el, kf, opt) => !calm && window.Motion && el && Motion.animate(el,
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hhmm = ts => new Date(ts * 1000).toLocaleTimeString("ro-RO", {hour:"2-digit", minute:"2-digit"});
 const mss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const nm = s => String(s).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\(\s*\)/g, "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s{2,}/g, " ").trim();
 const key = d => d.ts + "|" + d.station;
 const plural = (n, one, many) => n === 1 ? one : `${n} ${many}`;
-let seen = null, songsById = {};
+const cover = x => x.yt ? `https://i.ytimg.com/vi/${x.yt}/hqdefault.jpg` : `/fp/${x.id}.png`;
+const exportUrl = (a, b, kind, id) => `/api/export?from=${Math.floor(a)}&to=${Math.ceil(b)}&kind=${kind}` + (id ? `&id=${id}` : "");
+function setExport() { const b = Date.now() / 1000, a = b - $("exp-p").value * 86400; $("exp-sum").href = exportUrl(a, b, "rezumat"); $("exp-all").href = exportUrl(a, b, "difuzari"); }
+let seen = null, songsById = {}, gridSig = "", filter = "all", lastState = null;
+
+function renderGrid(s, per) {
+  const sig = s.songs.map(x => x.id).join(",") + "|" + s.jobs.map(j => j.title + j.status).join(",");
+  if (sig !== gridSig) {   // grila se reconstruieste doar cand se schimba lista, ca imaginile sa nu clipeasca
+    gridSig = sig;
+    $("songs").innerHTML = s.songs.map(x => `
+      <div class="tile" data-id="${x.id}" role="button" tabindex="0" aria-label="${esc(x.title)} de ${esc(x.artist)}: deschide statisticile">
+        <img class="cover" src="${cover(x)}" alt="" loading="lazy">
+        <span class="count num" aria-label="difuzări în ultimele 2 ore">0</span>
+        <div class="info"><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)}</div><div class="lane"></div></div>
+      </div>`).join("") + s.jobs.map(j => `<div class="tile pending ${j.status.startsWith("esuat") ? "failed" : ""}">
+        <div class="t">${esc(j.title)}</div><div class="a">${esc(j.status.startsWith("esuat") ? "Nu am putut amprenta: " + j.status.slice(7) : "Se descarcă și se amprentează…")}</div></div>`).join("")
+      || `<p class="empty">Nicio piesă amprentată. Apasă <b>Adaugă piesă</b>.</p>`;
+  }
+  s.songs.forEach(x => {
+    const t = document.querySelector(`.tile[data-id="${x.id}"]`); if (!t) return;
+    const ds = per[x.id] || [];
+    const c = t.querySelector(".count"); c.textContent = ds.length; c.classList.toggle("hit", ds.length > 0);
+    t.querySelector(".lane").innerHTML = ds.map(d => `<span class="mark" data-k="${esc(key(d))}" style="left:${(100 * (1 - (s.now - d.ts) / WINDOW)).toFixed(2)}%" title="${esc(nm(d.station))} la ${hhmm(d.ts)}"></span>`).join("");
+    t.classList.toggle("sel", !!cur && cur.id === x.id);
+  });
+}
+
+function renderStations(s, det) {
+  const hit = new Set(det.filter(d => s.now - d.ts < 600).map(d => d.station));
+  const ok = s.stations.filter(x => x.ok), tv = s.stations.filter(x => x.name.endsWith("· TV"));
+  const show = s.stations.filter(x => filter === "all" || (filter === "tv" && x.name.endsWith("· TV")) || (filter === "hit" && hit.has(x.name)) || (filter === "off" && !x.ok));
+  $("chips").innerHTML = show.map(x => {
+    const cls = (hit.has(x.name) ? "hit" : x.ok ? "" : "off") + (x.name.endsWith("· TV") ? " tv" : "");
+    const why = x.ok ? (x.note || "ascultat, nicio piesă de-a noastră") : "nu dă audio: " + x.note;
+    return `<span class="chip ${cls}" title="${esc(why)}"><i></i>${esc(nm(x.name))}</span>`;
+  }).join("") || `<p class="empty">${s.stations.length ? "Niciun post în filtrul ales." : "Posturile se pornesc eșalonat în primele 30 s."}</p>`;
+  $("st-sum").textContent = s.stations.length ? `${ok.length} din ${s.stations.length} răspund, dintre care ${tv.length} canale TV` : "";
+  return ok;
+}
 
 function render(s) {
+  lastState = s;
   const byId = songsById = Object.fromEntries(s.songs.map(x => [x.id, x]));
   const det = s.detections;
   const fresh = seen ? det.filter(d => !seen.has(key(d))) : [];
   seen = new Set(det.map(key));
-
-  // piesele, cu difuzarile lor pe ultimele 2 ore
   const per = {};
   det.forEach(d => (per[d.song_id] ||= []).push(d));
-  const jobs = s.jobs.map(j => `<div class="song pending ${j.status.startsWith("esuat") ? "failed" : ""}"><div class="shimmer"></div>
-      <div><div class="t">${esc(j.title)}</div><div class="a">${esc(j.status.startsWith("esuat") ? "Nu am putut amprenta: " + j.status.slice(7) : "Se descarcă și se amprentează…")}</div></div><div class="lane"></div><div></div></div>`).join("");
-  $("songs").innerHTML = s.songs.map(x => {
-    const ds = per[x.id] || [], st = new Set(ds.map(d => d.station)).size;
-    const marks = ds.map(d => `<span class="mark" data-k="${esc(key(d))}" style="left:${(100 * (1 - (s.now - d.ts) / WINDOW)).toFixed(2)}%" title="${esc(d.station)} la ${hhmm(d.ts)}"></span>`).join("");
-    return `<div class="song${cur && cur.id === x.id ? " sel" : ""}" data-id="${x.id}" role="button" tabindex="0" aria-label="Deschide statisticile pentru ${esc(x.title)}">
-      <img src="/fp/${x.id}.png" alt="Amprenta piesei ${esc(x.title)}: spectrograma cu vârfurile după care e recunoscută">
-      <div><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)} · ${mss(x.seconds)}</div></div>
-      <div class="lane">${marks}</div>
-      <div class="count num ${ds.length ? "" : "zero"}"><b>${ds.length}</b><small>${ds.length ? plural(st, "pe un post", "posturi") : "nicio difuzare"}</small></div></div>`;
-  }).join("") + jobs || `<p class="empty">Nicio piesă amprentată. Apasă <b>Adaugă piesă</b>.</p>`;
 
-  // jurnalul
-  $("feed").querySelector("ol").innerHTML = det.slice(0, 40).map(d => {
+  renderGrid(s, per);
+  $("feed").querySelector("ol").innerHTML = det.slice(0, 50).map(d => {
     const x = byId[d.song_id] || {title:"piesă ștearsă", artist:"", seconds:0};
     return `<li data-k="${esc(key(d))}"><time class="num">${hhmm(d.ts)}</time><div><div class="s">${esc(x.title)} · ${esc(x.artist)}</div>
-      <div class="m num">${esc(d.station)} · la ${mss(d.offset_s)} din ${mss(x.seconds)}</div></div></li>`;
+      <div class="m num">${esc(nm(d.station))} · la ${mss(d.offset_s)} din ${mss(x.seconds)}</div></div></li>`;
   }).join("");
   $("feed-empty").hidden = det.length > 0;
+  const ok = renderStations(s, det);
 
-  // posturile
-  const hit = new Set(det.filter(d => s.now - d.ts < 600).map(d => d.station));
-  const ok = s.stations.filter(x => x.ok);
-  $("chips").innerHTML = s.stations.map(x => {
-    const cls = hit.has(x.name) ? "hit" : x.ok ? "" : "off";
-    const why = x.ok ? (x.note || "ascultat, nicio piesă de-a noastră") : "nu dă audio: " + x.note;
-    return `<span class="chip ${cls}" title="${esc(why)}"><i></i>${esc(x.name)}</span>`;
-  }).join("") || `<p class="empty">Posturile se pornesc eșalonat în primele 30 s.</p>`;
-  $("st-sum").textContent = s.stations.length ? `${ok.length} din ${s.stations.length} răspund · verde = piesa noastră în ultimele 10 min` : "";
-
-  // titlul si cifrele
   const last = det[0];
   $("finding").innerHTML = last
-    ? `Ultima: <b>${esc((byId[last.song_id] || {}).title || "")}</b> pe <b>${esc(last.station)}</b> la ${hhmm(last.ts)}. ${det.length === 1 ? "O difuzare" : det.length + " difuzări"} pe ${plural(new Set(det.map(d => d.station)).size, "un post", "posturi")} în ultimele 2 ore.`
+    ? `Ultima: <b>${esc((byId[last.song_id] || {}).title || "")}</b> pe <b>${esc(nm(last.station))}</b> la ${hhmm(last.ts)}. ${det.length === 1 ? "O difuzare" : det.length + " difuzări"} pe ${plural(new Set(det.map(d => d.station)).size, "un post", "posturi")} în ultimele 2 ore.`
     : s.stations.length ? `Nicio piesă de-a noastră pe ${ok.length} posturi ascultate în ultimele 2 ore.` : "Aștept primele mostre de pe posturi.";
   $("k-plays").textContent = det.length;
   $("k-st").textContent = ok.length;
   $("k-songs").textContent = s.songs.length;
   $("live").classList.toggle("on", ok.length > 0);
-  $("live-t").textContent = ok.length ? `Ascult ${ok.length} posturi, câte 10 s la 30 s` : "Pornesc monitorul…";
+  $("live-t").textContent = ok.length ? `Ascult ${ok.length} posturi de radio și TV` : "Pornesc monitorul…";
 
-  // miscare doar ca raspuns la date noi: randul apare, linia creste, cifra pulseaza
+  // miscare doar ca raspuns la date noi
   fresh.forEach(d => {
     move(document.querySelector(`#feed li[data-k="${CSS.escape(key(d))}"]`), { opacity: [0, 1], y: [-10, 0] });
     move(document.querySelector(`.mark[data-k="${CSS.escape(key(d))}"]`), { scaleY: [0, 1] }, { duration: .6 });
-    move(document.querySelector(`.song[data-id="${d.song_id}"] .count b`), { scale: [1.35, 1] }, { type: "spring", bounce: .4, duration: .5 });
+    move(document.querySelector(`.tile[data-id="${d.song_id}"] .count`), { scale: [1.4, 1] }, { type: "spring", bounce: .4, duration: .5 });
   });
-  if (fresh.length) move($("k-plays"), { scale: [1.3, 1] }, { type: "spring", bounce: .4, duration: .5 });
+  if (fresh.length) move($("k-plays"), { scale: [1.25, 1] }, { type: "spring", bounce: .4, duration: .5 });
 }
 
 async function tick() {
-  try { render(await (await fetch("/api/state", {cache: "no-store"})).json()); $("live").title = ""; }
+  try { render(await (await fetch("/api/state", {cache: "no-store"})).json()); }
   catch { $("live").classList.remove("on"); $("live-t").textContent = "Serverul nu răspunde, reîncerc"; }
 }
 tick(); setInterval(tick, 3000);
+setExport(); $("exp-p").onchange = setExport; $("exp-sum").onclick = $("exp-all").onclick = setExport;
+
+$("filters").addEventListener("click", e => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  filter = b.dataset.f;
+  $("filters").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("filters").querySelectorAll("button").forEach(x => x.classList.toggle("quiet", x !== b));
+  if (lastState) renderStations(lastState, lastState.detections);
+});
 
 // panoul unei piese
 let cur = null, period = "24h", day = null;
 const DAY = 86400;
 function range() {
   const now = Date.now() / 1000;
-  if (day) { const a = new Date(day + "T00:00:00").getTime() / 1000; return [a, a + DAY, "aceeași zi de ieri"]; }
-  if (period === "today") { const d = new Date(); d.setHours(0, 0, 0, 0); return [d / 1000, now, "aceeași durată de ieri"]; }
+  if (day) { const a = new Date(day + "T00:00:00").getTime() / 1000; return [a, a + DAY, "ziua de dinainte"]; }
+  if (period === "today") { const d = new Date(); d.setHours(0, 0, 0, 0); return [d / 1000, now, "aceeași durată de dinainte"]; }
   const span = {"24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY}[period];
   return [now - span, now, {"24h": "cele 24 h de dinainte", "7d": "cele 7 zile de dinainte", "30d": "cele 30 de zile de dinainte"}[period]];
 }
 const TREND = {"in crestere": ["în creștere", "up"], "in scadere": ["în scădere", "down"], "stabil": ["stabil", "flat"], "nou": ["nou în perioadă", "up"], "fara date": ["fără date", "flat"]};
 
 function chart(svg, st, grow) {
-  const W = svg.clientWidth || 470, H = 130, base = 108, n = st.series.length;
+  const W = svg.clientWidth || 500, H = 130, base = 108, n = st.series.length;
   const max = Math.max(1, ...st.series.map(b => b.plays)), bw = W / n;
   const fmt = t => st.bucket === "ora" ? new Date(t * 1000).toLocaleTimeString("ro-RO", {hour:"2-digit", minute:"2-digit"})
                                        : new Date(t * 1000).toLocaleDateString("ro-RO", {day:"numeric", month:"short"});
   const bars = st.series.map((b, i) => {
     const h = b.plays ? Math.max(3, (base - 6) * b.plays / max) : 2;
-    return `<rect class="${b.plays ? "b" : "z"}" x="${(i * bw + bw * .15).toFixed(1)}" y="${base - h}" width="${(bw * .7).toFixed(1)}" height="${h}" rx="2"><title>${fmt(b.t)}: ${b.plays} difuzări</title></rect>`;
+    return `<rect class="${b.plays ? "b" : "z"}" x="${(i * bw + bw * .15).toFixed(1)}" y="${base - h}" width="${(bw * .7).toFixed(1)}" height="${h}"><title>${fmt(b.t)}: ${b.plays} difuzări</title></rect>`;
   }).join("");
   const lab = [0, Math.floor(n / 2), n - 1].filter((v, i, a) => a.indexOf(v) === i)
     .map((i, k, a) => `<text x="${k === 0 ? 0 : k === a.length - 1 ? W : W / 2}" y="${H - 4}" text-anchor="${k === 0 ? "start" : k === a.length - 1 ? "end" : "middle"}">${fmt(st.series[i].t)}</text>`).join("");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.innerHTML = bars + `<text x="${W}" y="10" text-anchor="end">max ${max}</text>` + lab;
-  if (grow) svg.querySelectorAll("rect.b").forEach((r, i) => move(r, { scaleY: [0, 1] }, { delay: i * .015, duration: .5 }));
   svg.querySelectorAll("rect").forEach(r => r.style.transformOrigin = `0 ${base}px`);
+  if (grow) svg.querySelectorAll("rect.b").forEach((r, i) => move(r, { scaleY: [0, 1] }, { delay: i * .015, duration: .5 }));
 }
 
 async function loadPanel(grow) {
@@ -358,6 +378,7 @@ async function loadPanel(grow) {
   const [a, b, vs] = range();
   let st;
   try { st = await (await fetch(`/api/song?id=${cur.id}&from=${a}&to=${b}`, {cache: "no-store"})).json(); } catch { return; }
+  $("p-exp-sum").href = exportUrl(a, b, "rezumat", cur.id); $("p-exp-all").href = exportUrl(a, b, "difuzari", cur.id);
   $("p-total").textContent = st.total;
   $("p-st").textContent = st.stations.length;
   const [label, cls] = TREND[st.trend];
@@ -368,7 +389,7 @@ async function loadPanel(grow) {
   const max = Math.max(1, ...st.stations.map(x => x.plays));
   $("p-ranks").innerHTML = st.stations.map((x, i) => {
     const d = x.plays - x.prev;
-    return `<li><span class="r num">${i + 1}</span><div><div class="nm">${esc(x.station)}</div><div class="bar" style="width:${(100 * x.plays / max).toFixed(1)}%"></div></div>
+    return `<li><span class="r num">${i + 1}</span><div><div class="nm">${esc(nm(x.station))}</div><div class="bar" style="width:${(100 * x.plays / max).toFixed(1)}%"></div></div>
       <span class="n num">${x.plays}</span><span class="d num">${x.prev ? (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d) : "nou"}</span></li>`;
   }).join("");
   $("p-empty").hidden = st.stations.length > 0;
@@ -377,22 +398,23 @@ async function loadPanel(grow) {
 
 function openPanel(song) {
   cur = song;
+  $("p-cover").src = cover(song);
   $("p-img").src = `/fp/${song.id}.png`; $("p-img").alt = `Amprenta piesei ${song.title}`;
-  $("p-title").textContent = song.title; $("p-artist").textContent = song.artist;
-  document.querySelectorAll(".song[data-id]").forEach(r => r.classList.toggle("sel", +r.dataset.id === song.id));
+  $("p-title").textContent = song.title; $("p-artist").textContent = `${song.artist} · ${mss(song.seconds)}`;
+  document.querySelectorAll(".tile[data-id]").forEach(r => r.classList.toggle("sel", +r.dataset.id === song.id));
   const was = $("panel").hidden;
   $("panel").hidden = $("scrim").hidden = false;
-  if (was) { move($("panel"), { opacity: [0, 1], x: [28, 0] }, { duration: .4 }); $("p-close").focus(); }
+  if (was) { move($("panel"), { opacity: [0, 1], x: [40, 0] }, { duration: .45 }); $("p-close").focus(); }
   loadPanel(true);
 }
 function closePanel() {
   cur = null; $("panel").hidden = $("scrim").hidden = true;
-  document.querySelectorAll(".song.sel").forEach(r => r.classList.remove("sel"));
+  document.querySelectorAll(".tile.sel").forEach(r => r.classList.remove("sel"));
 }
 $("p-close").onclick = closePanel; $("scrim").onclick = closePanel;
 addEventListener("keydown", e => { if (e.key === "Escape" && cur) closePanel(); });
-$("songs").addEventListener("click", e => { const r = e.target.closest(".song[data-id]"); if (r) openPanel(songsById[r.dataset.id]); });
-$("songs").addEventListener("keydown", e => { const r = e.target.closest(".song[data-id]"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openPanel(songsById[r.dataset.id]); } });
+$("songs").addEventListener("click", e => { const r = e.target.closest(".tile[data-id]"); if (r) openPanel(songsById[r.dataset.id]); });
+$("songs").addEventListener("keydown", e => { const r = e.target.closest(".tile[data-id]"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openPanel(songsById[r.dataset.id]); } });
 $("seg").addEventListener("click", e => {
   const b = e.target.closest("button[data-p]"); if (!b) return;
   period = b.dataset.p; day = null; $("p-day").value = ""; $("p-day").classList.remove("on");
