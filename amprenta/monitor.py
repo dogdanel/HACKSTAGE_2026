@@ -13,14 +13,20 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp, locuri
 import functools, mimetypes
 from urllib.parse import quote, unquote, urlencode
-import shutil
+import base64, binascii, shutil
 
 ROOT = os.path.dirname(fp.HERE)  # radacina repo-ului: google_login.py si studio/
 sys.path.insert(0, ROOT)
 import google_login
+import fanpulse
+sys.path.insert(0, os.path.join(ROOT, "planner"))
+import planner, smartlink
+import html
+from datetime import date
 
 STUDIO = os.path.join(ROOT, "studio")
 STUDIO_OUT = os.path.realpath(os.path.join(STUDIO, "output"))
+DATE = re.compile(r"^[\w .\-/]{0,16}$")   # data lansarii pe sticker, ex. 05.03 (gol = fara sticker)
 START = re.compile(r"^(\d{1,2}:[0-5]\d|\d{1,4})$")
 studio_job = {"running": False, "url": None, "ok": None, "dir": None, "log": []}
 studio_lock = threading.Lock()
@@ -326,12 +332,34 @@ def yt_info(url):
     artist, title = guess_artist_title(info)
     return {"artist": artist[:120], "title": title[:120], "channel": info.get("channel") or info.get("uploader"),
             "views": info.get("view_count"), "likes": info.get("like_count"), "comments": info.get("comment_count"),
-            "uploaded": info.get("upload_date"), "duration": info.get("duration")}
+            "uploaded": info.get("upload_date"), "duration": info.get("duration"), "id": info.get("id"),
+            "full_title": info.get("title"),
+            # "Cele mai redate" de pe YouTube: ~100 bucati din clip, value 0..1 = cat de des e reascultata bucata
+            "heatmap": [[h["start_time"], h["end_time"], round(h["value"], 3)] for h in info.get("heatmap") or []]}
 
 
-def studio_extras(url, lyrics, posts):
-    """Pune in studio/input/ coperta (thumbnail-ul YouTube), versurile (lipite in pagina sau gasite pe LRCLIB) si postarile.
-    Fara ele Studio sare peste carusel, versurile din clipuri si descrieri."""
+VIDEO_CACHE = {}   # id -> (cand, date): tabloul de bord cere des, YouTube raspunde greu cat asculta monitorul
+
+
+def video_stats(vid):
+    t, d = VIDEO_CACHE.get(vid, (0, None))
+    if time.time() - t > 600:
+        pause("video", True)
+        try:
+            d = yt_info("https://www.youtube.com/watch?v=" + vid)
+        finally:
+            pause("video", False)
+        VIDEO_CACHE[vid] = (time.time(), d)
+    return d
+
+
+AUDIO_EXT = (".mp3", ".wav", ".m4a", ".flac", ".ogg")
+MEDIA_EXT = AUDIO_EXT + (".mp4", ".mov", ".m4v", ".webm")
+
+
+def studio_extras(url, upload=None):
+    """Pune in studio/input/ coperta (thumbnail-ul YouTube sau cea urcata), pentru teaser. Fara versuri si postari:
+    Studio sare singur peste carusel, versurile din clipuri si descrieri (nu le vrem)."""
     inp = os.path.join(STUDIO, "input")
     old = os.path.join(inp, "vechi")
     os.makedirs(old, exist_ok=True)
@@ -339,65 +367,57 @@ def studio_extras(url, lyrics, posts):
         if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".lrc", ".txt")):
             os.replace(os.path.join(inp, f), os.path.join(old, f))
     log = lambda m: studio_job["log"].append(time.strftime("%H:%M:%S ") + m)
-    vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url).group(1)
-    for size in ("maxresdefault", "hqdefault"):   # maxres lipseste la unele clipuri
+    if upload and upload.get("audio"):   # piesa nelansata, urcata din pagina: ia locul piesei de pe YouTube
+        for f in os.listdir(inp):
+            if f.lower().endswith(MEDIA_EXT):
+                os.replace(os.path.join(inp, f), os.path.join(old, f))
+        with open(os.path.join(inp, upload["name"] + upload["ext"]), "wb") as f:
+            f.write(upload["audio"])
+        log(f"piesa: {upload['name']}{upload['ext']} ({len(upload['audio']) / 2**20:.1f} MiB), incarcata din pagina")
+    if upload and upload.get("cover"):
+        with open(os.path.join(inp, "coperta" + (".png" if upload["cover"].startswith(b"\x89PNG") else ".jpg")), "wb") as f:
+            f.write(upload["cover"])
+        log("coperta: cea incarcata din pagina")
+    vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url or "")
+    for size in ("maxresdefault", "hqdefault") if vid and not (upload and upload.get("cover")) else ():   # maxres lipseste la unele clipuri
         try:
-            data = urllib.request.urlopen(f"https://i.ytimg.com/vi/{vid}/{size}.jpg", timeout=20).read()
+            data = urllib.request.urlopen(f"https://i.ytimg.com/vi/{vid.group(1)}/{size}.jpg", timeout=20).read()
             with open(os.path.join(inp, "coperta.jpg"), "wb") as f:
                 f.write(data)
             log("coperta: am luat thumbnail-ul clipului de pe YouTube")
             break
         except OSError:
             pass
-    ext = ".lrc" if re.search(r"\[\d+:\d", lyrics) else ".txt"
-    if not lyrics:
-        try:
-            info = yt_info(url)
-            first = re.split(r"\s+(?:x|feat\.?|ft\.?|&|✗)\s+|,\s*", info["artist"], flags=re.I)[0]
-            hits = []
-            for q in dict.fromkeys([f"{info['artist']} {info['title']}", f"{first} {info['title']}"]):  # "A x B" adesea lipseste
-                req = urllib.request.Request("https://lrclib.net/api/search?" + urlencode({"q": q}),
-                                             headers={"User-Agent": "Amprenta-HACKSTAGE/1.0"})
-                hits = json.load(urllib.request.urlopen(req, timeout=20))
-                if hits:
-                    break
-            hit = next((h for h in hits if h.get("syncedLyrics")), None) or next((h for h in hits if h.get("plainLyrics")), None)
-            if hit:
-                lyrics, ext = (hit["syncedLyrics"], ".lrc") if hit.get("syncedLyrics") else (hit["plainLyrics"], ".txt")
-                log(f"versuri: gasite pe LRCLIB ({hit['artistName']} - {hit['trackName']}, {'sincronizate' if ext == '.lrc' else 'fara timpi'})")
-            else:
-                log("versuri: LRCLIB nu le are; lipeste-le in pagina ca sa ai carusel si versuri in clipuri")
-        except Exception as e:   # fara versuri Studio merge oricum, doar fara carusel
-            log(f"versuri: cautarea pe LRCLIB a esuat ({str(e)[:80]})")
-    else:
-        log("versuri: cele lipite in pagina")
-    if lyrics:
-        with open(os.path.join(inp, "versuri" + ext), "w", encoding="utf-8") as f:
-            f.write(lyrics)
-    if posts:
-        with open(os.path.join(inp, "postari.txt"), "w", encoding="utf-8") as f:
-            f.write(posts)
-        if not (os.environ.get("ANTHROPIC_API_KEY") or shutil.which("claude")):
-            log("descrieri: lipseste ANTHROPIC_API_KEY (sau Claude Code instalat); fara ea descrierile nu se pot scrie")
 
 
-def run_studio(url, start, momente=3, lyrics="", posts=""):
-    """Ruleaza studio/run.py ca proces separat (codul Studio ramane neatins) si tine ultimele 200 de linii de log."""
-    cmd = [sys.executable, "-u", "run.py", url, "--momente", str(momente), "--fara-variante"] + (["--start", start] if start else [])
+def data_url(value, magic, max_mb):
+    """'data:...;base64,...' din pagina -> bytes. magic = inceputuri acceptate (None = orice); ValueError altfel."""
+    if not value:
+        return None
+    raw = base64.b64decode(str(value).split(",", 1)[-1], validate=True)
+    if len(raw) > max_mb * 2**20 or (magic and not raw.startswith(magic)):
+        raise ValueError("fisier prea mare sau de alt tip")
+    return raw
+
+
+def run_studio(url, start, momente=3, data="", upload=None):
+    """Ruleaza studio/run.py ca proces separat si tine ultimele 200 de linii de log. Fara url: piesa urcata (upload)."""
+    cmd = ([sys.executable, "-u", "run.py"] + ([url] if url else []) + ["--momente", str(momente), "--fara-variante"]
+           + (["--start", start] if start else []) + (["--data", data] if data else []))
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     before = set(os.listdir(STUDIO_OUT)) if os.path.isdir(STUDIO_OUT) else set()
     ok = False
     pause("studio", True)
     studio_job["log"].append(time.strftime("%H:%M:%S ") + "monitorul radio/TV ia o pauza cat descarc de pe YouTube")
     try:
-        studio_extras(url, lyrics, posts)
+        studio_extras(url, upload)
     except OSError as e:
         studio_job["log"].append(f"! nu am putut pregati coperta/versurile: {e}")
     try:
         p = subprocess.Popen(cmd, cwd=STUDIO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              encoding="utf-8", errors="replace", env=env)
         for line in p.stdout:
-            if line.startswith("[h264 @"):
+            if line.startswith(("[h264 @", "! lipsește lyrics", "! lipsește input/postari")):
                 continue   # avertismente inofensive ale decodorului video (cadre H.264 imperfecte), nu erori
             if "studio" in BUSY and line.strip() and not line.startswith(("descarc ", "WARNING")):
                 pause("studio", False)
@@ -420,6 +440,79 @@ def studio_state():
     files = sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []
     return {**{k: studio_job.get(k) for k in ("running", "url", "ok", "dir", "since")}, "log": studio_job["log"][-40:],
             "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files]}
+
+
+RELEASES = os.path.join(fp.HERE, "data", "lansari.json")   # in data/, ignorat de git: tine si emailurile fanilor
+rel_lock = threading.Lock()
+
+
+def load_releases():
+    try:
+        with open(RELEASES, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+
+
+def save_releases(rs):
+    with open(RELEASES + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(rs, f, ensure_ascii=False, indent=1)
+    os.replace(RELEASES + ".tmp", RELEASES)   # scris intreg sau deloc
+
+
+def release_view(r):
+    today = date.today()
+    return {**r, "timeline": planner.timeline(r, today), "alerts": planner.alerts(r, today), "progress": planner.progress(r),
+            "checklist": planner.checklist(r), "page": smartlink.page(r, today), "stats": smartlink.stats(r)}
+
+
+def change_release(d):
+    """O actiune din pagina Lansare. ValueError cu mesaj in romana daca valoarea e gresita, KeyError daca lipseste lansarea."""
+    with rel_lock:
+        rs, act = load_releases(), d["action"]
+        if act == "new":
+            rs.append({**planner.new_release(d["title"], d["date"], d.get("kind", "single")),
+                       "id": max((x["id"] for x in rs), default=0) + 1})
+        else:
+            i = next((i for i, x in enumerate(rs) if x["id"] == d["id"]), None)
+            if i is None:
+                raise KeyError(d["id"])
+            if act == "delete":
+                rs.pop(i)
+            elif act == "task":
+                rs[i] = planner.complete(rs[i], d["task"], d.get("done") is True)
+            elif act == "field":
+                rs[i] = planner.set_field(rs[i], d["key"], d.get("value"))
+                if "artist" in rs[i]["vault"] and not rs[i].get("slug"):   # adresa smart link-ului nu se mai schimba dupa ce e data
+                    rs[i] = smartlink.reserve_slug(rs[i], [x.get("slug") for x in rs])
+            else:
+                raise ValueError("actiune necunoscuta")
+        save_releases(rs)
+        return rs
+
+
+def smart_page(r, src):
+    """Pagina publica a lansarii (pre-save pana in Ziua Z, apoi ascultare)."""
+    p, e = smartlink.page(r, date.today()), html.escape
+    q = "&src=" + quote(src) if src else ""
+    btns = "".join(f'<a class="b" href="/l/{p["slug"]}/go?p={b["platform"]}{q}">{e(b["label"])}</a>' for b in p["buttons"])
+    when = {"soon": f"Apare pe {e(p['release_date'])}", "presave": f"Apare pe {e(p['release_date'])}. Salvează-o acum:",
+            "live": "Ascultă acum:"}[p["mode"]]
+    cover = f'<img src="{e(p["cover_url"])}" alt="Coperta">' if p["cover_url"] else ""
+    prev = f'<audio controls src="{e(p["preview_url"])}"></audio>' if p["preview_url"] else ""
+    form = ("""<form id="f"><input type="email" name="email" required placeholder="emailul tău" aria-label="Email">
+<label><input type="checkbox" name="consent" required> Sunt de acord să primesc un email la lansare (GDPR)</label>
+<button class="b">Anunță-mă</button><p id="m" role="status"></p></form>
+<script>f.onsubmit=async e=>{e.preventDefault();const r=await fetch(location.pathname.replace(/[/]$/,"")+"/fan",{method:"POST",
+headers:{"Content-Type":"application/json"},body:JSON.stringify({email:f.email.value,consent:f.consent.checked})});
+m.textContent=r.ok?"Gata, te anunțăm la lansare.":"Verifică adresa și bifează acordul.";}</script>""" if p["collect_email"] else "")
+    return f"""<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(p["artist"] or "")} – {e(p["title"])}</title>
+<style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#eee;font:16px system-ui}}
+main{{width:min(92vw,380px);text-align:center}}img{{width:100%;border-radius:8px}}h1{{margin:14px 0 2px}}
+.b{{display:block;margin:10px 0;padding:14px;border:0;border-radius:8px;background:#e8b64c;color:#111;font:600 16px system-ui;text-decoration:none;width:100%;cursor:pointer}}
+input[type=email]{{width:100%;box-sizing:border-box;padding:12px;margin-top:16px;border-radius:8px;border:0}}label{{display:block;margin-top:8px;font-size:14px}}audio{{width:100%;margin-top:10px}}</style>
+<main>{cover}<h1>{e(p["title"])}</h1><p>{e(p["artist"] or "")}</p>{prev}<p>{when}</p>{btns}{form}</main></html>"""
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -468,6 +561,36 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(*google_login.me(self.headers, PORT))
         if u.path == "/api/studio":
             return self.send_json(200, studio_state())
+        if u.path == "/api/video":
+            vid = parse_qs(u.query).get("id", [""])[0]
+            if not re.fullmatch(r"[\w-]{11}", vid):
+                return self.send_error(422)
+            try:
+                return self.send_json(200, video_stats(vid))
+            except Exception as e:   # video privat, sters, retea
+                return self.send_json(502, {"error": str(e)[:300]})
+        if u.path == "/api/releases" and self.client_address[0] == "127.0.0.1":   # are emailurile fanilor: doar laptopul
+            return self.send_json(200, [release_view(r) for r in load_releases()])
+        if u.path.startswith("/l/"):
+            return self.smart_link(u)
+        if u.path == "/api/fanpulse" and self.client_address[0] == "127.0.0.1":
+            url = parse_qs(u.query).get("url", [""])[0].strip()
+            if not YT.match(url):
+                return self.send_error(422)
+            pause("fanpulse", True)   # comentariile vin tot de pe YouTube, ca la Studio
+            try:
+                return self.send_json(200, fanpulse.analyze(url))
+            except Exception as e:   # video privat, comentarii oprite, retea
+                return self.send_json(502, {"error": str(e)[:300]})
+            finally:
+                pause("fanpulse", False)
+        if u.path == "/studio-editor/endcard.js":   # editorul cartonasului sta in studio/editor/, langa codul Studio
+            body = open(os.path.join(STUDIO, "editor", "endcard.js"), "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if u.path == "/api/ytinfo":
             url = parse_qs(u.query).get("url", [""])[0].strip()
             if not YT.match(url):
@@ -528,13 +651,25 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path.startswith("/api/listen?"):
             return self.listen_phone()
+        if self.path.startswith("/l/") and self.path.endswith("/fan"):   # formularul public al smart link-ului
+            return self.smart_fan(self.path[3:-4])
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
         if self.client_address[0] != "127.0.0.1":   # cu --host 0.0.0.0, doar laptopul adauga, sterge si porneste Studio
             return self.send_error(403, "doar de pe laptop")
-        if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+        if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete", "/api/teaser", "/api/releases") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send_error(400)
         if self.path == "/api/studio":
             return self.start_studio()
+        if self.path == "/api/teaser":
+            return self.export_teaser()
+        if self.path == "/api/releases":
+            try:
+                rs = change_release(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 65536))))
+            except ValueError as e:   # mesajul planificatorului, in romana, pentru pagina
+                return self.send_json(422, {"error": str(e)})
+            except (KeyError, TypeError, AttributeError):
+                return self.send_error(400)
+            return self.send_json(200, [release_view(r) for r in rs])
         if self.path == "/api/songs/delete":
             try:
                 sid = int(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))["id"])
@@ -552,23 +687,101 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(202)
         self.end_headers()
 
+    def smart_link(self, u):
+        rest = u.path[3:].rstrip("/")
+        slug, go = (rest[:-3], True) if rest.endswith("/go") else (rest, False)
+        r = next((x for x in load_releases() if x.get("slug") == slug), None)
+        if not r:
+            return self.send_error(404)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        src = re.sub(r"[^\w.-]", "", q.get("src", ""))[:30] or None
+        if go:
+            btn = next((b for b in smartlink.page(r, date.today())["buttons"] if b["platform"] == q.get("p")), None)
+            if not btn:
+                return self.send_error(404)
+            with rel_lock:
+                rs = load_releases()
+                rs = [smartlink.track_click(x, btn["platform"], source=src) if x.get("slug") == slug else x for x in rs]
+                save_releases(rs)
+            return self.redirect(btn["url"])
+        body = smart_page(r, src).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def smart_fan(self, slug):
+        try:
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 2048)))
+            with rel_lock:
+                rs = load_releases()
+                if not any(x.get("slug") == slug for x in rs):
+                    return self.send_error(404)
+                rs = [smartlink.add_fan(x, d.get("email", ""), d.get("consent"), date.today()) if x.get("slug") == slug else x for x in rs]
+                save_releases(rs)
+        except (ValueError, AttributeError):
+            return self.send_error(422)
+        self.send_response(204)
+        self.end_headers()
+
     def start_studio(self):
         try:
-            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 65536)))
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))
             url, start = str(d.get("url", "")).strip(), str(d.get("start", "")).strip()
+            upload = None
+            if d.get("audio") or d.get("cover"):
+                upload = {"cover": data_url(d.get("cover"), (b"\xff\xd8", b"\x89PNG"), 10)}
+            if d.get("audio"):
+                name = re.sub(r"[^\w .,&()'-]", "", os.path.splitext(str(d.get("audio_name", "")))[0]).strip()[:80] or "piesa"
+                ext = os.path.splitext(str(d.get("audio_name", "")))[1].lower()
+                if ext not in AUDIO_EXT:
+                    return self.send_error(422, "piesa trebuie sa fie MP3, WAV, M4A, FLAC sau OGG")
+                upload.update(name=name, ext=ext, audio=data_url(d["audio"], None, 40))
             momente = int(d.get("momente") or 3)
-            lyrics, posts = str(d.get("lyrics", "")).strip()[:20000], str(d.get("posts", "")).strip()[:20000]
-        except (ValueError, AttributeError, TypeError):
+            data = str(d.get("data", "")).strip()
+        except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
-        if not YT.match(url) or (start and not START.match(start)) or not 1 <= momente <= 5:
+        if (not YT.match(url) and not (upload and upload.get("audio"))) or (start and not START.match(start)) \
+                or not 1 <= momente <= 5 or not DATE.match(data):
             return self.send_error(422, "Link YouTube obligatoriu; inceputul refrenului ca 1:43 sau 103")
         with studio_lock:  # Studio lucreaza in input/ si output/, deci o singura piesa odata
             if studio_job["running"]:
                 return self.send_error(409, "Studio lucreaza deja la o piesa")
-            studio_job.update(running=True, url=url, ok=None, dir=None, log=[], since=time.time())
-        threading.Thread(target=run_studio, args=(url, start, momente, lyrics, posts), daemon=True).start()
+            studio_job.update(running=True, url=url or "fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
+        if upload and upload.get("audio"):
+            url = ""   # piesa urcata are prioritate fata de link
+        threading.Thread(target=run_studio, args=(url, start, momente, data, upload), daemon=True).start()
         self.send_response(202)
         self.end_headers()
+
+    def export_teaser(self):
+        """Primeste cartonasul desenat in browser (PNG 1080x1920 + JSON-ul lui) si lipeste PNG-ul peste teaser_base.mp4."""
+        try:
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 12_000_000)))
+            folder = os.path.realpath(os.path.join(STUDIO_OUT, str(d["dir"])))
+            head, b64 = str(d["png"]).split(",", 1)
+            png = base64.b64decode(b64, validate=True)
+            card = json.dumps(d["card"], ensure_ascii=False)
+        except (ValueError, KeyError, TypeError, binascii.Error):
+            return self.send_error(400)
+        if (os.path.dirname(folder) != STUDIO_OUT or head != "data:image/png;base64" or not png.startswith(b"\x89PNG")
+                or not os.path.isfile(os.path.join(folder, "teaser_base.mp4")) or len(card) > 200_000):
+            return self.send_error(422, "teaser necunoscut sau PNG invalid")
+        with studio_lock:  # nu in timp ce Studio rescrie folderul piesei
+            if studio_job["running"]:
+                return self.send_error(409, "Studio lucreaza; incearca dupa ce termina")
+        with open(os.path.join(folder, "card.png"), "wb") as f:
+            f.write(png)
+        start = json.loads(open(os.path.join(folder, "endcard.json"), encoding="utf-8").read()).get("start", 15)
+        with open(os.path.join(folder, "endcard.json"), "w", encoding="utf-8") as f:  # pentru reeditare
+            f.write(json.dumps({**json.loads(card), "start": start}, ensure_ascii=False, indent=1))
+        p = subprocess.run([sys.executable, "teaser.py", folder, os.path.join(folder, "card.png")], cwd=STUDIO, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=300, env={**os.environ, "PYTHONUTF8": "1"})
+        if p.returncode:
+            return self.send_json(500, {"error": (p.stderr.strip().splitlines() or ["eroare"])[-1][:300]})
+        rel = os.path.basename(folder)
+        self.send_json(200, {"url": f"/studio/{quote(rel)}/teaser.mp4?t={int(time.time())}"})
 
     def listen_phone(self):
         """Mostra de la telefon (WAV, 10-15 s), cu locul in ?loc= si cheia in X-Token. Raspunde cu piesa recunoscuta."""
