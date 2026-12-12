@@ -600,12 +600,13 @@ input[type=range]:focus-visible { outline:none; }
       <label><span>Repetare <small>(cât de des revine partea)</small> <output>20</output></span><span class="track"><input type="range" name="w_r" min="0" max="100" step="5" value="20"><span class="dots"></span></span></label>
     </fieldset>
     <label style="grid-column:1 / -1;display:flex;gap:8px;align-items:center"><input type="checkbox" name="variante" checked style="margin:0"> Variante audio ale hook-ului: sped up și slowed + reverb</label>
-    <details class="st-extra" id="st-up"><summary>Piesă nelansată: încarcă fișierul în loc de link (pentru teaser înainte de lansare)</summary>
+    <details class="st-extra" id="st-up"><summary>Din fișiere, în loc de link: videoclipul, piesa, coperta (și pentru piese nelansate)</summary>
       <div class="two">
-        <label>Piesa (MP3, WAV, M4A, FLAC, OGG, max 40 MB; numește-o „Artist - Titlu”)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+        <label>Videoclipul piesei (MP4, MOV, MKV, AVI, MPEG, WebM, WMV, FLV, 3GP, TS, MTS; max 2 GB)<input type="file" name="video" accept=".mp4,.mov,.m4v,.webm,.mkv,.avi,.mpg,.mpeg,.m2v,.vob,.wmv,.asf,.flv,.3gp,.ts,.mts,.m2ts,.ogv,video/*"></label>
+        <label>Piesa (MP3, WAV, M4A, FLAC, OGG, max 40 MB)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
         <label>Coperta (JPG sau PNG, max 10 MB)<input type="file" name="cover" accept=".jpg,.jpeg,.png"></label>
       </div>
-      <p style="margin:8px 0 0">Fără clip video nu ies clipurile UGC; iese teaserul din copertă.</p>
+      <p style="margin:8px 0 0">Numește fișierul „Artist - Titlu”. Ajunge doar videoclipul: sunetul îl iau din el, iar formatul îl convertesc eu. Fără videoclip nu ies Canvas și clipurile UGC; iese teaserul din copertă.</p>
     </details>
   </form>
   <p id="st-msg" role="status"></p>
@@ -1296,6 +1297,19 @@ async function pollStudio() { try { const s = await (await fetch("/api/studio", 
   if (s.genuri && !$("st-gen").childElementCount) renderGenres(s.genuri);
   renderStudio(s); } catch {} }
 pollStudio();
+function uploadVideo(f) {
+  return new Promise(done => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/studio/video?name=" + encodeURIComponent(f.name));
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = e => { if (e.lengthComputable) $("st-msg").textContent = `Încarc videoclipul: ${Math.floor(100 * e.loaded / e.total)}% din ${(e.total / 2 ** 20).toFixed(0)} MB…`; };
+    x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch {}
+      done(x.status === 200 ? r : {error: r.error || (x.status === 403 ? "Încărcarea cere acces la panou." : `Serverul a refuzat videoclipul (${x.status}).`)}); };
+    x.onerror = () => done({error: "Încărcarea videoclipului s-a întrerupt. Verifică internetul și încearcă din nou."});
+    $("st-msg").textContent = "Încarc videoclipul…";
+    x.send(f);
+  });
+}
 $("st-form").onsubmit = async e => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData($("st-form")));
@@ -1303,8 +1317,14 @@ $("st-form").onsubmit = async e => {
   d.variante = $("st-form").variante.checked;
   if (!d.greutati.some(w => w > 0)) { $("st-msg").textContent = "Pune cel puțin un slider peste 0."; return; }
   const asUrl = f => f && f.size ? new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }) : "";
+  const video = d.video && d.video.size ? d.video : null; delete d.video;
   if (d.audio && d.audio.size) d.audio_name = d.audio.name;
-  else if (!d.url.trim()) { $("st-msg").textContent = "Pune un link YouTube sau încarcă piesa la „Piesă nelansată”."; return; }
+  else if (!video && !d.url.trim()) { $("st-msg").textContent = "Pune un link YouTube sau încarcă videoclipul ori piesa, la „Din fișiere”."; return; }
+  if (video) {   // fisierul brut, cu progres: poate avea sute de MB, nu incape in JSON
+    const up = await uploadVideo(video);
+    if (!up.id) { $("st-msg").textContent = up.error || "Nu am putut încărca videoclipul."; return; }
+    d.video = up.id;
+  }
   $("st-msg").textContent = d.audio && d.audio.size ? "Încarc piesa…" : "";
   [d.audio, d.cover] = await Promise.all([asUrl(d.audio), asUrl(d.cover)]);
   const r = await fetch("/api/studio", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d) }).catch(() => null);

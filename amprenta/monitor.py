@@ -476,6 +476,89 @@ def video_stats(vid):
 
 AUDIO_EXT = (".mp3", ".wav", ".m4a", ".flac", ".ogg")
 MEDIA_EXT = AUDIO_EXT + (".mp4", ".mov", ".m4v", ".webm")
+# videoclipul urcat din pagina: orice format curent; Studio primeste mereu MP4 H.264 (Canvas si UGC il decodeaza repede)
+VIDEO_EXT = (".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".mpg", ".mpeg", ".m2v", ".vob", ".wmv", ".asf",
+             ".flv", ".3gp", ".ts", ".mts", ".m2ts", ".ogv")
+VIDEO_MAX = 2 * 2**30            # 2 GB: un videoclip 4K de cateva minute
+VIDEO_KEEP = (".mp4", ".mov", ".m4v")   # in aceste containere un clip H.264 ramane cum e, fara recodare
+UPLOADS = {}                     # id -> {"path", "name"}: clipuri urcate, in asteptarea butonului Porneste
+UPLOAD_TTL = 6 * 3600            # un clip urcat si nefolosit se sterge dupa 6 ore
+
+
+def upload_dir():
+    d = os.path.join(STUDIO, "input", "incarcate")   # run.py citeste doar fisierele din input/, nu si subfolderele
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def probe_video(path):
+    """Ce contine fisierul, din antetul citit de ffmpeg: (durata in s sau None, codecul video sau None, are sunet)."""
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", path], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", timeout=60).stderr
+    m = re.search(r"Duration: (\d+):(\d+):(\d+\.?\d*)", err)
+    dur = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else None
+    v = re.search(r"Stream #\S+.*?: Video: (\w+)", err)
+    return dur, v[1] if v else None, bool(re.search(r"Stream #\S+.*?: Audio:", err))
+
+
+def prepare_video(src, dst_stem, log):
+    """Videoclipul urcat -> <dst_stem>.mp4 (sau .mov/.m4v) H.264 pentru Studio. Clipurile H.264 din MP4/MOV raman
+    cum sunt; restul (AVI, MKV, MPEG-2, WMV, VP9, HEVC...) se recodeaza la cel mult 1080p. Intoarce (cale, are sunet)."""
+    dur, codec, has_audio = probe_video(src)
+    if not codec:
+        raise RuntimeError("fisierul urcat nu contine video (sau ffmpeg nu il poate citi)")
+    ext = os.path.splitext(src)[1].lower()
+    if codec == "h264" and ext in VIDEO_KEEP:
+        dst = dst_stem + ext
+        os.replace(src, dst)
+        log(f"clip: {codec}, {dur or 0:.0f} s, il folosesc cum e")
+        return dst, has_audio
+    dst = dst_stem + ".mp4"
+    if codec == "h264":   # H.264 in MKV, TS, FLV...: imaginea se copiaza (secunde, fara pierdere), doar sunetul devine AAC
+        log(f"clip: {codec} in {ext[1:].upper()}, {dur or 0:.0f} s; il mut in MP4 fara sa recodez imaginea")
+        p = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", src, "-map", "0:v:0",
+                            "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", dst],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
+        if not p.returncode:
+            os.remove(src)
+            return dst, has_audio
+        log("nu a mers fara recodare; il recodez")   # ex. H.264 10-bit sau fluxuri stricate: recodarea le repara
+    log(f"clip: {codec}, {dur or 0:.0f} s; il convertesc in MP4 H.264 pentru Studio")
+    # deinterlace doar cadrele marcate (DVD, MPEG-2 TV), cel mult 1080p, latime para; 8 fire: containerul are limita de procese
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-threads", "8", "-i", src,
+           "-map", "0:v:0", "-map", "0:a:0?", "-vf", "bwdif=deint=interlaced,scale=-2:'min(1080,ih)'",
+           "-filter_threads", "4", "-threads", "8",   # si la codare: implicit x264 ia un fir pe procesor (48 pe Railway)
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+           "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-progress", "pipe:1", dst]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    shown = 0
+    for line in p.stdout:   # out_time_us=... de cateva ori pe secunda
+        if dur and line.startswith("out_time_us=") and line[12:].strip().isdigit():
+            pct = int(int(line[12:]) / 1e6 / dur * 100)
+            if pct >= shown + 20:
+                shown = pct - pct % 20
+                log(f"convertesc clipul: {min(shown, 100)}%")
+    err = p.stderr.read()
+    if p.wait():
+        if os.path.exists(dst):
+            os.remove(dst)
+        raise RuntimeError("nu am putut converti clipul: " + (err.strip().splitlines() or ["eroare ffmpeg"])[-1][:200])
+    os.remove(src)
+    log("clip convertit")
+    return dst, has_audio
+
+
+def clean_uploads():
+    """Sterge clipurile urcate si nefolosite mai vechi de UPLOAD_TTL (si resturile .part ale incarcarilor rupte)."""
+    d, now = upload_dir(), time.time()
+    for k, u in list(UPLOADS.items()):
+        if now - u["t"] > UPLOAD_TTL:
+            UPLOADS.pop(k, None)
+    keep = {os.path.basename(u["path"]) for u in UPLOADS.values()}
+    for f in os.listdir(d):
+        fp_ = os.path.join(d, f)
+        if f not in keep and now - os.path.getmtime(fp_) > UPLOAD_TTL:
+            os.remove(fp_)
 
 
 def studio_extras(url, upload=None):
@@ -488,13 +571,25 @@ def studio_extras(url, upload=None):
         if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".lrc", ".txt")):
             os.replace(os.path.join(inp, f), os.path.join(old, f))
     log = lambda m: studio_job["log"].append(time.strftime("%H:%M:%S ") + m)
-    if upload and upload.get("audio"):   # piesa nelansata, urcata din pagina: ia locul piesei de pe YouTube
+    if upload and (upload.get("audio") or upload.get("video")):   # fisiere urcate din pagina: iau locul piesei de pe YouTube
         for f in os.listdir(inp):
             if f.lower().endswith(MEDIA_EXT):
                 os.replace(os.path.join(inp, f), os.path.join(old, f))
+    if upload and upload.get("audio"):
         with open(os.path.join(inp, upload["name"] + upload["ext"]), "wb") as f:
             f.write(upload["audio"])
         log(f"piesa: {upload['name']}{upload['ext']} ({len(upload['audio']) / 2**20:.1f} MiB), incarcata din pagina")
+    if upload and upload.get("video"):
+        stem = os.path.join(inp, upload["name"])
+        log(f"videoclip: {upload['video_name']} ({os.path.getsize(upload['video']) / 2**20:.1f} MiB), incarcat din pagina")
+        video, has_audio = prepare_video(upload["video"], stem, log)
+        if not upload.get("audio"):   # doar clipul: sunetul piesei il iau din el, ca la descarcarea de pe YouTube
+            if not has_audio:
+                os.replace(video, os.path.join(old, os.path.basename(video)))
+                raise RuntimeError("clipul nu are sunet: incarca si fisierul audio al piesei")
+            subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", video, "-vn", "-q:a", "2",
+                            stem + ".mp3"], check=True, timeout=600)
+            log("piesa: sunetul luat din videoclip")
     if upload and upload.get("cover"):
         with open(os.path.join(inp, "coperta" + (".png" if upload["cover"].startswith(b"\x89PNG") else ".jpg")), "wb") as f:
             f.write(upload["cover"])
@@ -567,6 +662,10 @@ def run_studio(url, start, momente=3, data="", upload=None, greutati=None, varia
         studio_extras(page_url, upload)
     except OSError as e:
         studio_job["log"].append(f"! nu am putut pregati coperta/versurile: {e}")
+    except (RuntimeError, subprocess.SubprocessError) as e:   # videoclipul urcat nu se poate folosi: Studio nu porneste
+        studio_job["log"].append(time.strftime("%H:%M:%S ") + f"! {e}")
+        pause("studio", False)
+        return studio_job.update(running=False, ok=False, dir=None)
     try:
         p = subprocess.Popen(cmd, cwd=STUDIO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              encoding="utf-8", errors="replace", env=env)
@@ -949,6 +1048,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.listen_phone()
         if urlparse(self.path).path == "/api/relay":
             return self.relay_upload()
+        if urlparse(self.path).path == "/api/studio/video":   # videoclipul, ca fisier brut (poate avea GB): nu in JSON
+            if not self.trusted():
+                self.close_connection = True
+                return self.send_error(403, "doar de pe laptop")
+            return self.studio_video_upload()
         if self.path.startswith("/l/") and self.path.endswith("/fan"):   # formularul public al smart link-ului
             return self.smart_fan(self.path[3:-4])
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
@@ -1051,8 +1155,14 @@ class Handler(SimpleHTTPRequestHandler):
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))
             url, start = str(d.get("url", "")).strip(), str(d.get("start", "")).strip()
             upload = None
-            if d.get("audio") or d.get("cover"):
+            if d.get("audio") or d.get("cover") or d.get("video"):
                 upload = {"cover": data_url(d.get("cover"), (b"\xff\xd8", b"\x89PNG"), 10)}
+            if d.get("video"):
+                v = UPLOADS.get(str(d["video"]))
+                if not v or not os.path.isfile(v["path"]):
+                    return self.send_error(422, "videoclipul urcat nu mai exista; incarca-l din nou")
+                upload.update(video=v["path"], video_name=v["name"],
+                              name=re.sub(r"[^\w .,&()'-]", "", os.path.splitext(v["name"])[0]).strip()[:80] or "piesa")
             if d.get("audio"):
                 name = re.sub(r"[^\w .,&()'-]", "", os.path.splitext(str(d.get("audio_name", "")))[0]).strip()[:80] or "piesa"
                 ext = os.path.splitext(str(d.get("audio_name", "")))[1].lower()
@@ -1065,7 +1175,7 @@ class Handler(SimpleHTTPRequestHandler):
             variante = d.get("variante", True) is not False   # implicit da; pagina trimite false cand bifa e scoasa
         except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
-        if (not YT.match(url) and not (upload and upload.get("audio"))) or (start and not START.match(start)) \
+        if (not YT.match(url) and not (upload and (upload.get("audio") or upload.get("video")))) or (start and not START.match(start)) \
                 or not 1 <= momente <= 5 or not DATE.match(data) \
                 or (greutati and (len(greutati) != 3 or not all(0 <= w <= 1 for w in greutati) or sum(greutati) <= 0)):
             return self.send_error(422, "Link YouTube obligatoriu; inceputul refrenului ca 1:43 sau 103")
@@ -1073,8 +1183,10 @@ class Handler(SimpleHTTPRequestHandler):
             if studio_job["running"]:
                 return self.send_error(409, "Studio lucreaza deja la o piesa")
             studio_job.update(running=True, url=url or "fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
-        if upload and upload.get("audio"):
+        if upload and (upload.get("audio") or upload.get("video")):
             url = ""   # piesa urcata are prioritate fata de link
+            if upload.get("video"):
+                UPLOADS.pop(str(d["video"]), None)   # clipul e luat de Studio: nu se mai poate folosi a doua oara
         threading.Thread(target=run_studio, args=(url, start, momente, data, upload, greutati, variante), daemon=True).start()
         self.send_response(202)
         self.end_headers()
@@ -1106,6 +1218,39 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(500, {"error": (p.stderr.strip().splitlines() or ["eroare"])[-1][:300]})
         rel = os.path.basename(folder)
         self.send_json(200, {"url": f"/studio/{quote(rel)}/teaser.mp4?t={int(time.time())}"})
+
+    def studio_video_upload(self):
+        """Videoclipul piesei, urcat din pagina ca fisier brut (?name=Artist - Titlu.mkv). Content-Type
+        application/octet-stream: un site strain nu il poate trimite fara preflight. Raspunde cu id-ul pentru /api/studio."""
+        self.close_connection = True   # la refuz nu citim corpul (poate avea GB)
+        name = os.path.basename(parse_qs(urlparse(self.path).query).get("name", [""])[0]).strip()[:160]
+        n = int(self.headers.get("Content-Length") or 0)
+        if self.headers.get("Content-Type", "").split(";")[0] != "application/octet-stream":
+            return self.send_error(400)
+        if not name.lower().endswith(VIDEO_EXT):
+            return self.send_json(415, {"error": "Formatul clipului nu e acceptat. Merg: " + ", ".join(e[1:].upper() for e in VIDEO_EXT) + "."})
+        if not 0 < n <= VIDEO_MAX:
+            return self.send_json(413, {"error": f"Clipul are cel mult {VIDEO_MAX // 2**30} GB."})
+        clean_uploads()
+        uid = secrets.token_hex(8)
+        path = os.path.join(upload_dir(), uid + os.path.splitext(name)[1].lower())
+        try:
+            with open(path + ".part", "wb") as f:
+                left = n
+                while left:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise OSError("conexiunea s-a intrerupt")
+                    f.write(chunk)
+                    left -= len(chunk)
+            os.replace(path + ".part", path)
+        except OSError as e:
+            if os.path.exists(path + ".part"):
+                os.remove(path + ".part")
+            return self.send_json(400, {"error": f"Incarcarea s-a intrerupt: {e}"})
+        UPLOADS[uid] = {"path": path, "name": name, "t": time.time()}
+        self.close_connection = False
+        self.send_json(200, {"id": uid, "mb": round(n / 2**20, 1)})
 
     def relay_upload(self):
         """Releul urca un fisier al clipului cerut (?name=, corpul = fisierul), cu cheia in X-Token.
