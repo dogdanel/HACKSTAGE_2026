@@ -7,7 +7,7 @@
 ## Module
 
 - [Studio](index.html#studio): găsește hook-ul piesei; clip UGC 1080x1920, 15 s, -14 LUFS; Canvas Spotify 8 s; variante sped up și slowed + reverb.
-- [Amprenta](index.html#amprenta): amprentă audio; 899 de posturi radio românești ascultate 10 s la fiecare 30 s, canale TV de muzică, telefoane din sală.
+- [Amprenta](index.html#amprenta): amprentă audio; 899 de posturi radio românești ascultate pe rând, câte 10 s, cu un tur complet sub două minute, canale TV de muzică, telefoane din sală.
 - [Fan Pulse](index.html#fan-pulse): cele mai apreciate comentarii YouTube, procent pozitive și critice, minute citate de fani.
 
 ## Exemplu măsurat (12 decembrie 2026)

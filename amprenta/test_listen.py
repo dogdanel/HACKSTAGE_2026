@@ -1,6 +1,6 @@
 """Test: telefonul trimite 12 s de WAV la /api/listen; serverul recunoaste piesa, o scrie ca '<loc> · Live'
 cu punct pe harta, refuza cheia gresita si nu numara de doua ori aceeasi difuzare. Uz: python test_listen.py"""
-import json, os, subprocess, tempfile, threading, time, urllib.request
+import json, os, subprocess, tempfile, threading, time, urllib.error, urllib.request
 from http.server import ThreadingHTTPServer
 import fp, monitor
 from test_fp import song
@@ -39,6 +39,37 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert r["ok"] and r["song"] is None, r
     # fisa locatiei: piesa recunoscuta in sala, o singura difuzare (a doua mostra e aceeasi difuzare)
     now = time.time()
+    # releul YouTube: cu cheia buna afla clipul cerut si urca fisierele in studio/input/
+    def relay(q="", body=None, token="abc123"):
+        req = urllib.request.Request(url + "/api/relay" + q, data=body, headers={"X-Token": token}, method="POST" if body is not None else "GET")
+        try:
+            r = urllib.request.urlopen(req, timeout=30)
+            return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, None
+    old_studio, monitor.STUDIO = monitor.STUDIO, tempfile.mkdtemp()
+    os.makedirs(os.path.join(monitor.STUDIO, "input"))
+    assert relay(token="gresit")[0] == 403
+    assert relay() == (200, {"url": None})
+    assert relay("?name=a.mp4", b"x")[0] == 409            # nimic cerut: nu primeste fisiere
+    logs = []
+    t = threading.Thread(target=lambda: logs.append(monitor.relay_fetch("https://youtu.be/abcdefghijk", logs.append, wait=20)))
+    t.start(); time.sleep(1.5)
+    assert relay() == (200, {"url": "https://youtu.be/abcdefghijk"})
+    assert relay("?name=a.exe", b"x")[0] == 400            # doar audio/video
+    assert relay("?name=..%2F..%2Fclip.mp4", b"video")[0] == 200   # numele ramane in input/
+    assert relay("?name=clip.mp3&done=1", b"audio")[0] == 200
+    t.join(10)
+    assert logs[-1] is True and sorted(f for f in os.listdir(os.path.join(monitor.STUDIO, "input")) if f != "vechi") == ["clip.mp3", "clip.mp4"]
+    assert open(os.path.join(monitor.STUDIO, "input", "clip.mp4"), "rb").read() == b"video"
+    t = threading.Thread(target=lambda: logs.append(monitor.relay_fetch("https://youtu.be/abcdefghijk", logs.append, wait=20)))
+    t.start(); time.sleep(1.5)
+    assert relay("?fail=blocat", b"x")[0] == 200
+    t.join(10)
+    assert logs[-1] is False and "blocat" in logs[-2]
+    assert os.listdir(os.path.join(monitor.STUDIO, "input")) == ["vechi"]   # piesa veche a fost mutata, nu stearsa
+    monitor.STUDIO = old_studio
+
     page = urllib.request.urlopen(url + f"/api/fisa?loc=Romexpo&from={int(now - 3600)}&to={int(now + 60)}").read().decode()
     assert "Fișa locației: Romexpo" in page and "<td>Test</td><td>A</td>" in page and "<td class=n>1</td>" in page, page[:400]
     csv_ = urllib.request.urlopen(url + f"/api/fisa?loc=Romexpo&from={int(now - 3600)}&to={int(now + 60)}&format=csv").read().decode("utf-8-sig")

@@ -1,4 +1,4 @@
-"""Monitorizare radio si TV: fiecare post e ascultat 10 s la fiecare 30 s, mostra se amprenteaza si se cauta in baza.
+"""Monitorizare radio si TV: posturile sunt ascultate pe rand, cate 10 s (acelasi post cel mai des la 30 s), mostra se amprenteaza si se cauta in baza.
 Porneste si dashboard-ul pe http://localhost:8040.
 
 Uz:
@@ -8,7 +8,7 @@ Uz:
 """
 from collections import Counter
 from urllib.parse import urlparse, parse_qs
-import argparse, hmac, json, os, random, re, secrets, subprocess, sys, tempfile, threading, time, urllib.request
+import argparse, heapq, hmac, json, os, random, re, secrets, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp, locuri
 import functools, mimetypes
@@ -25,6 +25,8 @@ import html
 from datetime import date
 
 STUDIO = os.path.join(ROOT, "studio")
+with open(os.path.join(STUDIO, "genuri.json"), encoding="utf-8") as f:
+    GENURI = json.load(f)  # punctele colorate de pe sliderele Studio; un gen nou = o linie in genuri.json
 STUDIO_OUT = os.path.realpath(os.path.join(STUDIO, "output"))
 DATE = re.compile(r"^[\w .\-/]{0,16}$")   # data lansarii pe sticker, ex. 05.03 (gol = fara sticker)
 START = re.compile(r"^(\d{1,2}:[0-5]\d|\d{1,4})$")
@@ -63,8 +65,6 @@ def stations(refresh=False, limit=60):
 class Monitor:
     def __init__(self, window=10, every=30, parallel=150):
         self.window, self.every = window, every
-        # cate capturi ffmpeg ruleaza odata; peste ~150 laptopul si reteaua incep sa piarda conexiuni
-        self.slots = threading.Semaphore(parallel)
         self.c = fp.db()
         self.lock = threading.Lock()
         self.idx = fp.load_index(self.c)
@@ -104,21 +104,34 @@ class Monitor:
     def fail(self, st, t0, e):
         self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 0, str(e)[:120]))
 
-    def listen(self, st):
-        """Radio: conectare noua la fiecare 30 s, 10 s de audio."""
-        time.sleep(random.uniform(0, self.every))   # posturile nu pornesc toate odata
-        while True:
-            FREE.wait()
-            t0 = time.time()
-            try:
-                with self.slots:   # conectarea la un stream dureaza pana la ~30 s, de aici marja
+    def listen_all(self, sts, workers):
+        """Radio: `workers` fire iau pe rand postul caruia i-a venit randul (conectare noua, 10 s de audio, apoi
+        inapoi in coada peste 30 s). Un fir pe post ar insemna ~900 de fire: pe Railway limita de procese a
+        containerului le opreste, iar ffmpeg nu mai poate porni."""
+        now = time.time()
+        due = [(now + random.uniform(0, self.every), i) for i in range(len(sts))]   # posturile nu pornesc toate odata
+        heapq.heapify(due)
+        lock = threading.Lock()
+
+        def work():
+            while True:
+                FREE.wait()
+                with lock:
+                    when, i = heapq.heappop(due)
+                time.sleep(max(0, when - time.time()))
+                st, t0 = sts[i], time.time()
+                try:   # conectarea la un stream dureaza pana la ~30 s, de aici marja
                     y = fp.decode(st["url"], self.window, timeout=self.window + 35)
-                if y.size < fp.SR * self.window * 0.8:
-                    raise RuntimeError(f"doar {y.size / fp.SR:.1f} s audio")
-                self.check(st, t0, y)
-            except Exception as e:
-                self.fail(st, t0, e)
-            time.sleep(max(1, self.every - (time.time() - t0)))
+                    if y.size < fp.SR * self.window * 0.8:
+                        raise RuntimeError(f"doar {y.size / fp.SR:.1f} s audio")
+                    self.check(st, t0, y)
+                except Exception as e:
+                    self.fail(st, t0, e)
+                with lock:
+                    heapq.heappush(due, (max(t0 + self.every, time.time() + 1), i))
+
+        for _ in range(min(workers, len(sts))):
+            threading.Thread(target=work, daemon=True).start()
 
     def listen_tv(self, st):
         """TV: conexiune tinuta deschisa (HLS aduce oricum video+audio in aceleasi segmente, reconectarea dureaza ~60 s).
@@ -455,17 +468,48 @@ def data_url(value, magic, max_mb):
     return raw
 
 
-def run_studio(url, start, momente=3, data="", upload=None):
+# ---------- releul YouTube: YouTube blocheaza serverele (Railway), asa ca un laptop cu releu.py descarca clipul si il urca aici ----------
+RELAY = {"url": None, "done": False, "err": None}   # cererea in asteptare; o singura piesa odata, ca Studio
+RELAY_MAX = 400 * 2**20                             # cat poate avea un fisier urcat de releu
+
+
+def relay_fetch(url, log, wait=900):
+    """Lasa cererea pentru releu si asteapta clipul in studio/input/. Intoarce True cand a venit tot."""
+    inp = os.path.join(STUDIO, "input")
+    os.makedirs(os.path.join(inp, "vechi"), exist_ok=True)
+    for f in os.listdir(inp):   # ca download.py: piesa veche se muta in vechi/, nu se sterge
+        if f.lower().endswith(MEDIA_EXT):
+            os.replace(os.path.join(inp, f), os.path.join(inp, "vechi", f))
+    RELAY.update(url=url, done=False, err=None)
+    log("YouTube nu lasa serverul sa descarce: astept laptopul cu releul (amprenta/releu.py) sa aduca clipul")
+    t0 = time.time()
+    while time.time() - t0 < wait and not RELAY["done"] and not RELAY["err"]:
+        time.sleep(1)
+    ok, err = RELAY["done"], RELAY["err"]
+    RELAY.update(url=None)
+    if not ok:
+        log("! Releul nu a adus clipul: " + (err or f"niciun laptop cu releu.py nu a raspuns in {wait // 60} minute"))
+    return ok
+
+
+def run_studio(url, start, momente=3, data="", upload=None, greutati=None):
     """Ruleaza studio/run.py ca proces separat si tine ultimele 200 de linii de log. Fara url: piesa urcata (upload)."""
+    page_url = url   # coperta se ia tot de pe YouTube (thumbnail-ul nu e blocat)
+    if url and os.environ.get("YT_RELAY"):
+        got = relay_fetch(url, lambda m: studio_job["log"].append(time.strftime("%H:%M:%S ") + m))   # fara pauza: serverul doar asteapta
+        if not got:
+            return studio_job.update(running=False, ok=False, dir=None)
+        url = ""   # clipul e deja in input/: run.py porneste fara descarcare
     cmd = ([sys.executable, "-u", "run.py"] + ([url] if url else []) + ["--momente", str(momente), "--fara-variante"]
-           + (["--start", start] if start else []) + (["--data", data] if data else []))
+           + (["--start", start] if start else []) + (["--data", data] if data else [])
+           + (["--greutati", ",".join(f"{w:g}" for w in greutati)] if greutati else []))
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     before = set(os.listdir(STUDIO_OUT)) if os.path.isdir(STUDIO_OUT) else set()
     ok = False
     pause("studio", True)
     studio_job["log"].append(time.strftime("%H:%M:%S ") + "monitorul radio/TV ia o pauza cat descarc de pe YouTube")
     try:
-        studio_extras(url, upload)
+        studio_extras(page_url, upload)
     except OSError as e:
         studio_job["log"].append(f"! nu am putut pregati coperta/versurile: {e}")
     try:
@@ -494,7 +538,7 @@ def studio_state():
     folder = os.path.join(STUDIO_OUT, d) if d else None
     files = sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []
     return {**{k: studio_job.get(k) for k in ("running", "url", "ok", "dir", "since")}, "log": studio_job["log"][-40:],
-            "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files]}
+            "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files], "genuri": GENURI}
 
 
 fan_job = {"running": False, "url": None, "msg": "", "pct": 0, "total": None, "result": None, "error": None, "since": None}
@@ -652,7 +696,7 @@ class Handler(SimpleHTTPRequestHandler):
     def public(self):
         # ce merge fara parola si pe server: telefoanele, actualizarea aplicatiei, paginile de smart link ale fanilor
         p = urlparse(self.path).path
-        return p == "/api/listen" or p.startswith("/l/") or p in ("/health", "/app/version", "/app/amprenta-live.apk")
+        return p in ("/api/listen", "/api/relay") or p.startswith("/l/") or p in ("/health", "/app/version", "/app/amprenta-live.apk")
 
     def gate(self):
         """Cu AMPRENTA_ADMIN setata, tot panoul cere parola. Intoarce True daca cererea a fost oprita."""
@@ -697,6 +741,10 @@ class Handler(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/health":   # verificarea de stare a Railway
             return self.send_json(200, {"ok": True})
+        if u.path == "/api/relay":   # releul intreaba ce clip are de adus
+            if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
+                return self.send_error(403, "cheie gresita")
+            return self.send_json(200, {"url": RELAY["url"]})
         if u.path == "/login":
             try:
                 return self.redirect(google_login.login_url(self.headers.get("Host", ""), PORT))
@@ -822,6 +870,8 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/api/listen?"):
             return self.listen_phone()
+        if urlparse(self.path).path == "/api/relay":
+            return self.relay_upload()
         if self.path.startswith("/l/") and self.path.endswith("/fan"):   # formularul public al smart link-ului
             return self.smart_fan(self.path[3:-4])
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
@@ -929,10 +979,12 @@ class Handler(SimpleHTTPRequestHandler):
                 upload.update(name=name, ext=ext, audio=data_url(d["audio"], None, 40))
             momente = int(d.get("momente") or 3)
             data = str(d.get("data", "")).strip()
+            greutati = [float(w) for w in d["greutati"]] if d.get("greutati") else None  # energie, lovituri, repetare
         except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
         if (not YT.match(url) and not (upload and upload.get("audio"))) or (start and not START.match(start)) \
-                or not 1 <= momente <= 5 or not DATE.match(data):
+                or not 1 <= momente <= 5 or not DATE.match(data) \
+                or (greutati and (len(greutati) != 3 or not all(0 <= w <= 1 for w in greutati) or sum(greutati) <= 0)):
             return self.send_error(422, "Link YouTube obligatoriu; inceputul refrenului ca 1:43 sau 103")
         with studio_lock:  # Studio lucreaza in input/ si output/, deci o singura piesa odata
             if studio_job["running"]:
@@ -940,7 +992,7 @@ class Handler(SimpleHTTPRequestHandler):
             studio_job.update(running=True, url=url or "fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
         if upload and upload.get("audio"):
             url = ""   # piesa urcata are prioritate fata de link
-        threading.Thread(target=run_studio, args=(url, start, momente, data, upload), daemon=True).start()
+        threading.Thread(target=run_studio, args=(url, start, momente, data, upload, greutati), daemon=True).start()
         self.send_response(202)
         self.end_headers()
 
@@ -971,6 +1023,44 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(500, {"error": (p.stderr.strip().splitlines() or ["eroare"])[-1][:300]})
         rel = os.path.basename(folder)
         self.send_json(200, {"url": f"/studio/{quote(rel)}/teaser.mp4?t={int(time.time())}"})
+
+    def relay_upload(self):
+        """Releul urca un fisier al clipului cerut (?name=, corpul = fisierul), cu cheia in X-Token.
+        ?done=1 pe ultimul fisier porneste Studio; ?fail=motiv anunta ca descarcarea nu a mers."""
+        q = parse_qs(urlparse(self.path).query)
+        n = int(self.headers.get("Content-Length") or 0)
+        self.close_connection = True   # la refuz nu citim corpul (poate avea sute de MB)
+        if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
+            return self.send_error(403, "cheie gresita")
+        if not RELAY["url"]:
+            return self.send_error(409, "niciun clip cerut")
+        if q.get("fail"):
+            RELAY["err"] = q["fail"][0][:300]
+            return self.send_json(200, {"ok": False})
+        name = re.sub(r"[^\w .,&()'｜-]", "", os.path.basename(q.get("name", [""])[0])).strip()[:120]
+        if not name.lower().endswith(MEDIA_EXT) or not 0 < n <= RELAY_MAX:
+            return self.send_error(400, "name cu extensie audio/video si cel mult 400 MB")
+        inp = os.path.join(STUDIO, "input")
+        fd, tmp = tempfile.mkstemp(suffix=".part", dir=inp)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                left = n
+                while left:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise OSError("conexiunea s-a intrerupt")
+                    f.write(chunk)
+                    left -= len(chunk)
+            os.replace(tmp, os.path.join(inp, name))
+        except OSError as e:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            return self.send_error(400, str(e))
+        studio_job["log"].append(time.strftime("%H:%M:%S ") + f"releu: am primit {name} ({n / 2**20:.1f} MiB)")
+        if q.get("done"):
+            RELAY["done"] = True
+        self.close_connection = False
+        self.send_json(200, {"ok": True})
 
     def listen_phone(self):
         """Mostra de la telefon (WAV, 10-15 s), cu locul in ?loc= si cheia in X-Token. Raspunde cu piesa recunoscuta."""
@@ -1038,12 +1128,11 @@ def main():
     sts = stations(args.refresh, args.limit)
     if not m.idx:
         print("Atentie: baza de amprente e goala, ruleaza intai fp.py add ...")
-    for st in sts:
-        threading.Thread(target=m.listen, args=(st,), daemon=True).start()
+    m.listen_all(sts, args.parallel)
     tv = [] if args.no_tv else tv_channels()
     for st in tv:
         threading.Thread(target=m.listen_tv, args=(st,), daemon=True).start()
-    print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, 10 s la fiecare 30 s, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
+    print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, cate 10 s pe rand, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
     threading.Thread(target=adb_reverse, daemon=True).start()
     print(f"Telefon: adresa http://<IP-ul laptopului>:{args.port}, cheia {TOKEN}" + ("" if args.host != "127.0.0.1" else " (porneste cu --host 0.0.0.0 ca sa fie vizibil in retea)"))
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

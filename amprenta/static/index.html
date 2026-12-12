@@ -73,11 +73,25 @@ h2 small { font:400 13px/1.3 var(--body); color:var(--faint); }
 .tile.pending { cursor:default; display:grid; align-content:end; padding:14px; }
 .tile.pending .a { white-space:normal; }
 .tile.failed .a { color:var(--negative); }
-.spin { position:absolute; top:14px; left:14px; width:24px; height:24px; border:2px solid var(--control); border-top-color:var(--gold); border-radius:50%; animation:spin .9s linear infinite; }
-@keyframes spin { to { transform:rotate(360deg); } }
+/* "se gandeste": egalizator auriu in loc de cerc care se invarte */
+.spin { position:absolute; top:14px; left:14px; width:22px; height:20px; }
+.spin, .thinking::before { --b:linear-gradient(var(--gold) 0 0); background:var(--b) 0 100%/4px 30% no-repeat, var(--b) 6px 100%/4px 70% no-repeat, var(--b) 12px 100%/4px 45% no-repeat, var(--b) 18px 100%/4px 90% no-repeat; animation:eq 1.1s ease-in-out infinite; }
+.thinking::before { content:""; display:inline-block; width:22px; height:14px; margin-right:10px; vertical-align:-1px; }
+@keyframes eq {
+  0%, 100% { background-size:4px 30%, 4px 70%, 4px 45%, 4px 90%; }
+  25% { background-size:4px 100%, 4px 35%, 4px 80%, 4px 40%; }
+  50% { background-size:4px 55%, 4px 95%, 4px 30%, 4px 70%; }
+  75% { background-size:4px 80%, 4px 50%, 4px 100%, 4px 35%; }
+}
+/* lumina care trece peste cardurile la care se lucreaza */
+.tile.pending[aria-busy]::after, #st-prog::after { content:""; position:absolute; top:0; bottom:0; left:0; width:60%; pointer-events:none;
+  background:linear-gradient(105deg, transparent, rgba(183,169,133,.12), transparent); transform:translateX(-100%); animation:sweep 2.4s cubic-bezier(.4,0,.2,1) infinite; }
+@keyframes sweep { to { transform:translateX(270%); } }
 .steps { display:flex; gap:4px; margin-top:12px; }
-.steps i { flex:1; height:3px; background:var(--control); }
+.steps i { flex:1; height:3px; background:var(--control); transition:background .4s; }
 .steps i.on { background:var(--gold); }
+.steps i.on:has(+ i:not(.on)), .steps i.on:last-child { animation:breathe 1.2s ease-in-out infinite; }  /* etapa curenta */
+@keyframes breathe { 50% { opacity:.35; } }
 .tile .scan { color:var(--gold); font-size:12px; margin-top:4px; }
 .tile .scan:empty { display:none; }
 .demo-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; margin-top:26px; }
@@ -188,6 +202,20 @@ input::placeholder { color:var(--faint); }
 #st-teaser video { width:min(100%, 360px); display:block; margin-top:14px; }
 .studio-form { display:grid; grid-template-columns:minmax(0,1fr) 140px 150px 130px auto; gap:6px; align-items:end; max-width:900px; }
 .studio-form label { margin:0; }
+/* Studio: cele 3 greutati ale detectorului de hook, cu recomandari pe gen */
+.st-w { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px 24px; margin:10px 0 4px; padding:0; border:0; min-width:0; }
+.st-w legend { padding:0; margin-bottom:10px; color:var(--text); font-size:14px; }
+.st-w legend small, .st-w label small { color:var(--faint); }
+.st-w output { float:right; color:var(--text); font-variant-numeric:tabular-nums; }
+.st-gen { grid-column:1 / -1; display:flex; gap:6px; flex-wrap:wrap; }
+.st-gen button { height:32px; padding:0 12px; border:0; background:var(--raised); color:var(--text); font:inherit; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
+.st-gen button[aria-pressed="true"] { outline:1px solid var(--gold); outline-offset:-1px; }
+.st-gen i, .dots button { width:10px; height:10px; border-radius:50%; background:var(--c); }
+.track { position:relative; display:block; padding-bottom:16px; }
+.track input { height:24px; padding:0; margin-top:6px; background:none; accent-color:var(--gold); cursor:pointer; }
+.dots { position:absolute; left:8px; right:8px; bottom:0; height:10px; }  /* 8px = jumatate din cursorul sliderului */
+.dots button { position:absolute; top:0; margin-left:-5px; padding:0; border:0; cursor:pointer; transition:transform .15s; }
+.dots button:hover, .dots button:focus-visible { transform:scale(1.5); }
 .rel-form { grid-template-columns:minmax(0,1fr) 170px 130px auto; }
 .fp-form { grid-template-columns:minmax(0,1fr) auto; }
 .rel { background:var(--surface); padding:20px; margin-top:18px; }
@@ -289,13 +317,17 @@ h2 .tip, .p-sec .tip { margin-left:-4px; }
 .fp-tools button[aria-pressed="true"] { background:var(--gold-fill); color:#191919; }
 @media (max-width:900px) { .fp-top { grid-template-columns:1fr; } }
 #st-msg { color:var(--muted); margin-top:14px; }
-#st-prog { position:relative; margin-top:16px; padding:14px 14px 14px 52px; background:var(--surface); }
+#st-prog { position:relative; overflow:hidden; margin-top:16px; padding:14px 14px 14px 52px; background:var(--surface); }
 #st-prog .spin { top:50%; margin-top:-12px; }
 #st-prog b { color:var(--text); font-weight:600; }
 #st-prog progress { display:block; width:100%; height:6px; margin-top:10px; appearance:none; border:0; background:var(--control); accent-color:var(--gold); }
 #st-prog progress::-webkit-progress-bar { background:var(--control); }
 #st-prog progress::-webkit-progress-value { background:var(--gold); }
 #st-prog progress::-moz-progress-bar { background:var(--gold); }
+/* fara procent: o bucata aurie care alearga, nu o bara goala */
+#st-prog progress:indeterminate { background:linear-gradient(90deg, transparent, var(--gold), transparent) var(--control) -70% 0/40% 100% no-repeat; animation:indet 1.4s ease-in-out infinite; }
+#st-prog progress:indeterminate::-webkit-progress-bar { background:transparent; }
+@keyframes indet { to { background-position:170% 0; } }
 #joblog { margin:0 0 18px; max-height:260px; overflow:auto; background:#050505; color:#b5e3a1; padding:12px 14px; font:12px/1.5 ui-monospace, Consolas, monospace; white-space:pre-wrap; }
 #joblog b { color:var(--gold); font-weight:700; }
 #st-log { margin-top:10px; max-height:220px; overflow:auto; background:#050505; color:#b5e3a1; padding:12px 14px; font:12px/1.5 ui-monospace, Consolas, monospace; white-space:pre-wrap; }
@@ -306,13 +338,14 @@ h2 .tip, .p-sec .tip { margin-left:-4px; }
 #st-files a { color:var(--gold); }
 
 @media (max-width:900px) {
-  .studio-form { grid-template-columns:1fr; }
+  .studio-form, .st-w { grid-template-columns:1fr; }
   .hero, .lower { grid-template-columns:1fr; }
   .hero { padding-top:32px; }
   #songs { grid-template-columns:repeat(2, minmax(0,1fr)); }
   .live span { display:none; }
 }
-@media (prefers-reduced-motion: reduce) { .tile img.cover, .btn { transition:none; } .spin { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .tile img.cover, .btn { transition:none; }
+  .spin, .thinking::before, .steps i, #st-prog progress { animation:none !important; } .tile.pending::after, #st-prog::after { display:none; } }
 
 /* tablou de bord: bara laterala + vederi, ca in YouTube Studio */
 .menu { width:40px; height:40px; margin-left:-8px; display:grid; place-items:center; border:0; background:none; color:var(--muted); cursor:pointer; border-radius:50%; }
@@ -385,6 +418,79 @@ main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
   .brand { font-size:0; gap:0; }  /* doar sigla, textul nu incape langa butoane */
   main { padding-bottom:96px; }
 }
+
+/* ===== controale moderne: colturi rotunjite, contur fin, inel auriu la focus =====
+   :is(#app, body) da specificitate de id, ca stratul asta sa bata regulile vechi pe clase (.studio-form select etc.) */
+:root { --r:10px; --ring:0 0 0 3px rgba(183,169,133,.3); --line:inset 0 0 0 1px rgba(255,255,255,.07); --line-hi:inset 0 0 0 1px rgba(255,255,255,.18); }
+
+/* campuri text, data, liste, zone de text, fisiere */
+:is(#app, body) :is(input:not([type=range], [type=checkbox], [type=radio]), select, textarea) {
+  border-radius:var(--r); box-shadow:var(--line); transition:box-shadow .15s, background-color .15s; color-scheme:dark; }
+:is(#app, body) :is(input:not([type=range], [type=checkbox], [type=radio]), select, textarea):hover { box-shadow:var(--line-hi); }
+:is(#app, body) :is(input:not([type=range], [type=checkbox], [type=radio]), select, textarea):focus {
+  outline:none; background-color:#2c2c2c; box-shadow:inset 0 0 0 1px var(--gold), var(--ring); }
+:is(#app, body) select { appearance:none; padding-right:36px; cursor:pointer; background-repeat:no-repeat; background-position:right 14px center; background-size:12px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23b7a985' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); }
+:is(#app, body) input[type=file] { height:auto; padding:6px; color:var(--muted); font-size:13px; cursor:pointer; }
+input[type=file]::file-selector-button { height:32px; margin-right:12px; padding:0 14px; border:0; border-radius:8px; background:var(--control); color:var(--text); font:500 13px/1 var(--body); cursor:pointer; transition:background .15s, color .15s; }
+input[type=file]:hover::file-selector-button { background:var(--gold-fill); color:#191919; }
+
+/* butoane: auriu cu volum discret, cel linistit cu contur; ridicare usoara la hover */
+:is(#app, body) .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:var(--r); font-weight:600; letter-spacing:.01em; text-decoration:none;
+  background:linear-gradient(180deg, #c4b692, var(--gold-fill)); box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 1px 2px rgba(0,0,0,.4);
+  transition:transform .2s cubic-bezier(.16,1,.3,1), box-shadow .2s, filter .15s, background-color .15s; }
+:is(#app, body) .btn:hover { filter:brightness(1.07); transform:translateY(-1px); box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 8px 20px -8px rgba(183,169,133,.6); }
+:is(#app, body) .btn:active { transform:translateY(0) scale(.98); filter:brightness(.96); }
+:is(#app, body) .btn.quiet { background:var(--raised); color:var(--text); box-shadow:var(--line); }
+:is(#app, body) .btn.quiet:hover { background:var(--control); box-shadow:var(--line-hi); filter:none; }
+:is(#app, body) .btn:disabled { opacity:.45; transform:none; filter:grayscale(.4); box-shadow:none; }
+
+/* butoane-pastila: filtrele de perioada si genurile din Studio */
+:is(#app, body) :is(.seg button, .st-gen button) { border-radius:999px; box-shadow:var(--line); transition:background .15s, color .15s, box-shadow .15s; }
+:is(#app, body) :is(.seg button, .st-gen button):hover { box-shadow:var(--line-hi); }
+:is(#app, body) .st-gen button[aria-pressed="true"] { outline:0; background:#2f2b22; box-shadow:inset 0 0 0 1px var(--gold); }
+/* filtrele de la Posturi: pastile, cel ales se vede (inainte aratau toate la fel) */
+:is(#app, body) .filters .btn { height:34px; padding:0 16px; border-radius:999px; font-size:13px; }
+:is(#app, body) .filters .btn[aria-pressed="true"] { background:#2f2b22; color:var(--text); box-shadow:inset 0 0 0 1px var(--gold); }
+.chip { border-radius:999px; }
+
+/* fereastra "Adauga o piesa": colturi rotunjite, fundal estompat */
+dialog { border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.06); }
+dialog::backdrop { backdrop-filter:blur(6px); }
+dialog[open] { animation:dlg-in .25s cubic-bezier(.16,1,.3,1); }
+@keyframes dlg-in { from { opacity:0; transform:translateY(8px) scale(.98); } }
+
+/* bife */
+:is(#app, body) input[type=checkbox] { appearance:none; flex:none; display:grid; place-items:center; width:18px; height:18px; padding:0; border-radius:5px; background:var(--raised);
+  box-shadow:var(--line-hi); cursor:pointer; transition:background-color .15s, box-shadow .15s; }
+:is(#app, body) input[type=checkbox]:hover { box-shadow:inset 0 0 0 1px var(--gold); }
+:is(#app, body) input[type=checkbox]:checked { background:var(--gold-fill) no-repeat center/12px; box-shadow:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10' fill='none' stroke='%23191919' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 5l3.5 3.5L11 1'/%3E%3C/svg%3E"); }
+
+/* slidere: pista subtire, partea plina aurie (--fill vine din JS), cursor cu halou */
+:is(#app, body) input[type=range] { appearance:none; height:24px; background:none; }
+input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:99px; background:linear-gradient(var(--gold) 0 0) 0 0/var(--fill, 0%) 100% no-repeat, var(--control); }
+input[type=range]::-webkit-slider-thumb { appearance:none; width:16px; height:16px; margin-top:-6px; border-radius:50%; background:var(--text); box-shadow:0 0 0 4px rgba(183,169,133,.3); transition:box-shadow .15s; }
+input[type=range]:hover::-webkit-slider-thumb, input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 7px rgba(183,169,133,.35); }
+input[type=range]::-moz-range-track { height:4px; border-radius:99px; background:var(--control); }
+input[type=range]::-moz-range-progress { height:4px; border-radius:99px; background:var(--gold); }
+input[type=range]::-moz-range-thumb { width:16px; height:16px; border:0; border-radius:50%; background:var(--text); box-shadow:0 0 0 4px rgba(183,169,133,.3); }
+input[type=range]:focus-visible { outline:none; }
+
+/* sectiuni care se deschid: sageata care se roteste */
+:is(.st-extra, .rel) summary { list-style:none; display:flex; align-items:center; gap:10px; padding:6px 0; }
+:is(.st-extra, .rel) summary::-webkit-details-marker { display:none; }
+:is(.st-extra, .rel) summary::before { content:""; flex:none; width:7px; height:7px; border:solid var(--gold); border-width:0 1.8px 1.8px 0; transform:rotate(-45deg); transition:transform .2s; }
+:is(.st-extra, .rel) details[open] > summary::before, .st-extra[open] > summary::before { transform:rotate(45deg) translate(-2px, -2px); }
+
+/* bare de progres rotunjite */
+:is(#app, body) :is(.rel progress, .fp-bar, #st-prog progress) { appearance:none; border:0; border-radius:99px; overflow:hidden; background-color:var(--control); }
+:is(.rel progress, .fp-bar, #st-prog progress)::-webkit-progress-bar { background:var(--control); border-radius:99px; }
+:is(.rel progress, .fp-bar)::-webkit-progress-value { background:var(--gold-fill); border-radius:99px; transition:width .4s; }
+:is(.rel progress, .fp-bar)::-moz-progress-bar { background:var(--gold-fill); border-radius:99px; }
+#st-prog { border-radius:12px; }
+
+@media (prefers-reduced-motion: reduce) { :is(#app, body) :is(.btn, .btn:hover, .btn:active) { transform:none; } dialog[open] { animation:none; } }
 </style>
 </head>
 <body>
@@ -456,7 +562,7 @@ main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
   <section class="card" id="feed" aria-labelledby="h-feed">
     <h2 id="h-feed">Difuzări găsite<span class="tip" tabindex="0" role="note" aria-label="Cele mai noi sus" data-tip="Cele mai noi sus">!</span></h2>
     <ol aria-live="polite"></ol>
-    <p class="empty" id="feed-empty">Încă nicio difuzare. <b>Fiecare post de radio e ascultat 10 s la fiecare 30 s</b>, canalele TV continuu, iar mostra se compară cu amprentele pieselor.</p>
+    <p class="empty" id="feed-empty">Încă nicio difuzare. <b>Posturile de radio sunt ascultate pe rând, câte 10 s fiecare</b>, canalele TV continuu, iar mostra se compară cu amprentele pieselor.</p>
   </section>
 </aside>
 </div>
@@ -496,6 +602,13 @@ main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
     <label>Momente din piesă<select name="momente"><option value="1">1 (doar hook)</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
     <label>Data lansării<input name="data" placeholder="ex. 05.03" maxlength="16" autocomplete="off"></label>
     <button class="btn" id="st-go">Generează</button>
+    <!-- valorile implicite = W_ENERGY, W_ONSET, W_REPEAT din studio/hook.py; genurile vin din studio/genuri.json -->
+    <fieldset class="st-w" id="st-w"><legend>Ce urmărim când alegem hook-ul <small>contează proporțiile; punctele colorate sunt recomandări pe gen</small></legend>
+      <div class="st-gen" id="st-gen"></div>
+      <label><span>Energie <small>(cât de tare sună)</small> <output>60</output></span><span class="track"><input type="range" name="w_e" min="0" max="100" step="5" value="60"><span class="dots"></span></span></label>
+      <label><span>Lovituri <small>(cât de des bate ritmul)</small> <output>20</output></span><span class="track"><input type="range" name="w_o" min="0" max="100" step="5" value="20"><span class="dots"></span></span></label>
+      <label><span>Repetare <small>(cât de des revine partea)</small> <output>20</output></span><span class="track"><input type="range" name="w_r" min="0" max="100" step="5" value="20"><span class="dots"></span></span></label>
+    </fieldset>
     <details class="st-extra" id="st-up"><summary>Piesă nelansată: încarcă fișierul în loc de link (pentru teaser înainte de lansare)</summary>
       <div class="two">
         <label>Piesa (MP3, WAV, M4A, FLAC, OGG, max 40 MB; numește-o „Artist - Titlu”)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
@@ -1102,6 +1215,7 @@ async function showTeaser(s) {
   async function exportNow() {   // un singur export odata; ce s-a schimbat intre timp se exporta imediat dupa
     if (busy) { again = true; return; }
     busy = true; $("st-export").disabled = true; $("st-tmsg").textContent = "Desenez cartonașul și montez teaserul…";
+    $("st-tmsg").classList.add("thinking");
     try {
       const c = editor.getCard(), blob = await ed.renderPNG(c);
       const png = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
@@ -1111,7 +1225,7 @@ async function showTeaser(s) {
       v.src = j.url; v.hidden = false;
       $("st-tmsg").innerHTML = `Gata: <a href="${esc(j.url)}" download="teaser.mp4">descarcă teaser.mp4</a>`;
     } catch (e) { $("st-tmsg").textContent = "Nu am putut exporta: " + e.message; }
-    busy = false; $("st-export").disabled = false;
+    busy = false; $("st-export").disabled = false; $("st-tmsg").classList.remove("thinking");
     if (again) { again = false; exportNow(); }
   }
   const later = () => {   // dupa ce te opresti din editat 2,5 s
@@ -1149,11 +1263,45 @@ function studioProgress(s) {
   if (step === 0 && dl) bar.value = +dl[2]; else bar.removeAttribute("value");  // fara procent: bara "nedeterminata"
   $("st-steps").innerHTML = ST_STEPS.map((_, i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("");
 }
-async function pollStudio() { try { renderStudio(await (await fetch("/api/studio", {cache: "no-store"})).json()); } catch {} }
+// sliderele pentru energie / lovituri / repetare; genurile (nume, culoare, valori) vin din studio/genuri.json
+const W_KEYS = [["w_e", "energie"], ["w_o", "lovituri"], ["w_r", "repetare"]];
+const wInput = k => $("st-form").elements[k];
+function syncWeights() {
+  W_KEYS.forEach(([k]) => { const i = wInput(k); i.closest("label").querySelector("output").value = i.value; i.style.setProperty("--fill", i.value + "%"); });
+  $("st-gen").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed",
+    String(W_KEYS.every(([k, g]) => +wInput(k).value === Math.round(STUDIO_GEN[b.dataset.gen][g] * 100)))));
+}
+let STUDIO_GEN = {};
+function renderGenres(gen) {
+  STUDIO_GEN = gen;
+  $("st-gen").innerHTML = Object.entries(gen).map(([id, g]) =>
+    `<button type="button" data-gen="${esc(id)}" style="--c:${esc(g.culoare)}" aria-pressed="false"><i aria-hidden="true"></i>${esc(g.nume)}</button>`).join("");
+  W_KEYS.forEach(([k, g]) => {
+    const seen = {};   // doua genuri cu aceeasi valoare: punctele stau unul langa altul, nu suprapuse
+    wInput(k).closest(".track").querySelector(".dots").innerHTML = Object.entries(gen).map(([id, x]) => {
+      const v = Math.round(x[g] * 100), n = seen[v] = (seen[v] || 0) + 1;
+      return `<button type="button" data-gen="${esc(id)}" data-k="${k}" data-v="${v}" style="--c:${esc(x.culoare)};left:${v}%;translate:${(n - 1) * 12}px 0"
+        title="${esc(x.nume)}: ${v}" aria-label="${esc(x.nume)}: pune ${g} la ${v}"></button>`;
+    }).join("");
+  });
+  syncWeights();
+}
+$("st-w").addEventListener("input", syncWeights);
+$("st-w").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.k) wInput(b.dataset.k).value = b.dataset.v;   // un punct: doar sliderul lui
+  else W_KEYS.forEach(([k, g]) => { wInput(k).value = Math.round(STUDIO_GEN[b.dataset.gen][g] * 100); });   // un gen: toate trei
+  syncWeights();
+});
+async function pollStudio() { try { const s = await (await fetch("/api/studio", {cache: "no-store"})).json();
+  if (s.genuri && !$("st-gen").childElementCount) renderGenres(s.genuri);
+  renderStudio(s); } catch {} }
 pollStudio();
 $("st-form").onsubmit = async e => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData($("st-form")));
+  d.greutati = W_KEYS.map(([k]) => +d[k] / 100); W_KEYS.forEach(([k]) => delete d[k]);
+  if (!d.greutati.some(w => w > 0)) { $("st-msg").textContent = "Pune cel puțin un slider peste 0."; return; }
   const asUrl = f => f && f.size ? new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }) : "";
   if (d.audio && d.audio.size) d.audio_name = d.audio.name;
   else if (!d.url.trim()) { $("st-msg").textContent = "Pune un link YouTube sau încarcă piesa la „Piesă nelansată”."; return; }

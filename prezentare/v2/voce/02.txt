@@ -1,0 +1,1 @@
+Arhitectura e simplă. Un singur server în Python, pe Railway, ascultă posturile, ține amprentele și servește panoul. Pagina publică stă pe Vercel. Telefoanele din săli trimit mostre de sunet la același server, cu o cheie. Datele stau într-o bază SQLite, pe un volum care rămâne la fiecare actualizare.

@@ -27,6 +27,28 @@
   .trio b { display:block; font-family:var(--display); font-weight:800; font-size:34px; text-transform:uppercase; letter-spacing:-.01em; }
   .trio span { display:block; color:var(--muted); font-size:22px; margin-top:12px; line-height:1.4; }
 
+  /* arhitectura si scanarea */
+  .arch { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:28px; margin-top:48px; align-items:stretch; }
+  .col { display:flex; flex-direction:column; gap:6px; }
+  .box { background:var(--surface); padding:22px 26px; }
+  .box b { display:block; font-family:var(--display); font-weight:800; font-size:24px; text-transform:uppercase; letter-spacing:-.01em; }
+  .box span { display:block; color:var(--muted); font-size:19px; margin-top:6px; line-height:1.35; }
+  .box.core { background:var(--raised); flex:1; display:flex; flex-direction:column; justify-content:center; gap:14px; padding:30px 32px; }
+  .box.core b { color:var(--gold); font-size:30px; }
+  .step { background:var(--surface); padding:14px 18px; font-size:20px; }
+  .arrow { align-self:center; color:var(--gold); font:800 44px/1 var(--display); }
+  .row { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:48px; }
+  .row div { background:var(--surface); padding:28px 24px 32px; }
+  .row b { display:block; font-family:var(--display); font-weight:800; font-size:26px; text-transform:uppercase; }
+  .row span { display:block; color:var(--muted); font-size:19px; margin-top:10px; line-height:1.4; }
+  .nums { display:flex; gap:64px; margin-top:44px; }
+  .nums div { font-size:20px; color:var(--muted); }
+  .nums b { display:block; font-family:var(--display); font-weight:800; font-size:76px; line-height:1; color:var(--text); }
+  .diff { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:52px; }
+  .diff div { background:var(--surface); padding:36px 32px 40px; border-top:6px solid var(--gold); }
+  .diff b { display:block; font-family:var(--display); font-weight:800; font-size:30px; text-transform:uppercase; line-height:1.1; }
+  .diff span { display:block; color:var(--muted); font-size:21px; margin-top:14px; line-height:1.4; }
+
   /* fan pulse */
   .fp { display:grid; grid-template-columns:420px 1fr; gap:6px; margin-top:40px; }
   .big { background:var(--surface); padding:36px; }
@@ -43,8 +65,9 @@
 <body>
 
 <section id="titlu">
-  <h1 class="in">Hub pentru<br>artiști</h1>
-  <p class="lead in d2">Clipuri, difuzări și fani pentru aceeași piesă, într-un singur loc.</p>
+  <img class="in" src="../hub/img/logo-mark.png" alt="" style="width:120px;height:120px;margin-bottom:36px">
+  <h1 class="in d1">Play Prints<br>Hub</h1>
+  <p class="lead in d2">Hubul pentru artiști: clipuri, difuzări la radio și TV, părerea fanilor.</p>
   <p class="lead in d3 gold" style="font-size:22px">HACKSTAGE 2026 · București</p>
 </section>
 
@@ -66,6 +89,56 @@
   </div>
 </section>
 
+<section id="arhitectura">
+  <h2 class="in">Arhitectura</h2>
+  <div class="arch">
+    <div class="col">
+      <div class="box in d1"><b>922 radiouri</b><span>stream-uri online din România</span></div>
+      <div class="box in d1"><b>10 TV muzicale</b><span>flux HLS ținut deschis</span></div>
+      <div class="box in d2"><b>Telefoane în săli</b><span>Amprenta Live, mostre de 12 s cu cheie</span></div>
+    </div>
+    <div class="col">
+      <div class="box core in d3"><b>Server Python · Railway</b>
+        <div class="step">60 de capturi ffmpeg în paralel</div>
+        <div class="step">amprentă audio și potrivire</div>
+        <div class="step">SQLite pe volum persistent</div>
+        <div class="step">API și panou, cu parolă</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="box in d4"><b>Panoul artistului</b><span>difuzări, hartă, studio, fani, fișa locației</span></div>
+      <div class="box in d5"><b>Pagina publică · Vercel</b><span>prezentare, aplicația pentru telefon</span></div>
+      <div class="box in d6"><b>Exporturi</b><span>CSV și fișa pe locație</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="scanare">
+  <h2 class="in">Cum scanăm</h2>
+  <div class="nums">
+    <div class="in d1"><b>922</b>radiouri</div>
+    <div class="in d1"><b>10</b>televiziuni</div>
+    <div class="in d2"><b>60</b>capturi odată</div>
+    <div class="in d2"><b>&lt; 2 min</b>turul complet</div>
+  </div>
+  <div class="row">
+    <div class="in d3"><b>Captură</b><span>zece secunde din stream</span></div>
+    <div class="in d4"><b>Spectru</b><span>sunetul devine imagine a frecvențelor</span></div>
+    <div class="in d4"><b>Vârfuri</b><span>păstrăm doar punctele cele mai puternice</span></div>
+    <div class="in d5"><b>Perechi</b><span>fiecare pereche de vârfuri devine un cod</span></div>
+    <div class="in d6"><b>Potrivire</b><span>piesa și secunda exactă din ea</span></div>
+  </div>
+</section>
+
+<section id="diferit">
+  <h2 class="in">Ce facem diferit</h2>
+  <div class="diff">
+    <div class="in d1"><b>Ascultăm direct eterul</b><span>Capturile noastre, pe posturile din România, cu un tur complet sub două minute.</span></div>
+    <div class="in d2"><b>Dovadă pentru fiecare difuzare</b><span>Postul, ora și secunda din piesă. O difuzare se numără o singură dată.</span></div>
+    <div class="in d3"><b>Și în săli</b><span>Un telefon vechi devine senzor. Fișa locației iese gata pentru gestiunea colectivă.</span></div>
+  </div>
+</section>
+
 <section id="final">
   <h2 class="in">Aceeași piesă, trei răspunsuri</h2>
   <div class="trio">
@@ -73,7 +146,7 @@
     <div class="in d2"><b>Amprenta</b><span>Arată unde se aude piesa: radio, TV și sala, live.</span></div>
     <div class="in d3"><b>Fan Pulse</b><span>Spune ce le place fanilor și ce critică.</span></div>
   </div>
-  <p class="lead in d5 gold" style="font-size:26px">Hub pentru artiști · HACKSTAGE 2026</p>
+  <p class="lead in d5 gold" style="font-size:26px;max-width:none">Play Prints Hub · digital body pentru fiecare piesă, de la prelansare la postlansare</p>
 </section>
 
 <script>

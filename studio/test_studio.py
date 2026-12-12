@@ -12,7 +12,7 @@ from PIL import Image
 
 from canvas import FFMPEG, detect_bars, find_framing, make_canvas, vertical
 from carousel import best_lines
-from tracking import smooth_track
+from tracking import camera_path, smooth_track
 from hook import cut_hook
 import run
 import teaser
@@ -55,6 +55,11 @@ def check_tracking():
     assert np.mean(ratios) < 0.6, np.mean(ratios)  # cel puțin 40% mai precis decât detectorul brut
     assert abs(est[20] - truth[20]) < 0.05 and abs(est[25] - truth[25]) < 0.05  # outlier și a doua față ignorate
     assert np.abs(np.diff(est, 2)).max() < np.abs(np.diff(noisy, 2)).max() / 3  # mișcare lină, fără tremur
+    # operatorul: artist pe loc -> crop fix; artist care traversează -> crop-ul îl urmează fără să-l piardă din cadru
+    still = smooth_track(list(t), [[0.5 + v] for v in rng.normal(0, 0.03, len(t))], 0.5)
+    assert np.ptp(camera_path(still)) < 0.005, np.ptp(camera_path(still))
+    cam = camera_path(est)
+    assert np.abs(cam - truth).max() < 0.08 and np.abs(np.diff(cam, 2)).max() <= np.abs(np.diff(est, 2)).max() + 1e-9
 
 
 def main():
@@ -66,6 +71,17 @@ def main():
         info = cut_hook(inp / "piesa.wav", Path(tmp, "h.wav"))
         assert abs(info["start"] - 30) < 1.0, info
         assert min(info["start"] % 2.0, 2.0 - info["start"] % 2.0) < 0.1, f"nu e pe prima bătaie: {info}"
+
+        # greutățile: fiecare gen din genuri.json se citește, iar valorile proaste sunt refuzate
+        for gen in json.loads((Path(run.__file__).parent / "genuri.json").read_text(encoding="utf-8")):
+            assert len(run.weights(gen)) == 3 and sum(run.weights(gen)) > 0, gen
+        assert run.weights("0.4,0.2,0.4") == (0.4, 0.2, 0.4)
+        for bad in ["0,0,0", "1,2", "2,0,0", "-1,1,1", "jazz"]:
+            try:
+                run.weights(bad)
+                raise AssertionError(f"ar fi trebuit refuzat: {bad}")
+            except (run.argparse.ArgumentTypeError, ValueError):
+                pass
 
         check_tracking()
         assert "refren x" in best_lines(["a", "refren x", "b", "refren x", "c"], 2)
