@@ -71,31 +71,31 @@ def smart_link():
     assert reserve_slug(r)["slug"] == "ana-ma/vara-in-bucuresti"
     r = reserve_slug(r, taken={"ana-ma/vara-in-bucuresti", "ana-ma/vara-in-bucuresti-2"})
     assert r["slug"] == "ana-ma/vara-in-bucuresti-3"
-    assert raises(set_field, r, "spotify", "https://music.apple.com/ro/album/1") and raises(set_field, r, "apple_music", "http://music.apple.com/x")
-    assert raises(set_field, r, "presave_apple", "https://music.apple.com/x") and raises(set_field, r, "deezer", "https://deezer.com/x")
+    assert raises(set_field, r, "spotify", "https://music.apple.com/ro/album/1") and raises(set_field, r, "youtube_music", "http://music.youtube.com/x")
+    assert raises(set_field, r, "presave_apple", "https://music.apple.com/x") and raises(set_field, r, "apple_music", "https://music.apple.com/x")
     assert raises(set_field, r, "meta_pixel", "abc")
 
     assert page(r, "2027-02-01")["mode"] == "soon"
     r = set_field(r, "presave_spotify", "https://distrokid.com/hyperfollow/ana/vara")
     assert page(r, "2027-02-01")["mode"] == "soon"  # încă fără ISRC/UPC
     for k, v in [("isrc", "RO-A1B-27-00001"), ("preview_url", "https://cdn.app.ro/p.mp3"), ("meta_pixel", "1234567890123456"),
-                 ("spotify", "https://open.spotify.com/track/abc"), ("apple_music", "https://music.apple.com/ro/album/x")]:
+                 ("spotify", "https://open.spotify.com/track/abc"), ("youtube_music", "https://music.youtube.com/watch?v=abc")]:
         r = set_field(r, k, v)
     pre = page(r, "2027-03-04")
     assert pre["mode"] == "presave" and [b["platform"] for b in pre["buttons"]] == ["presave_spotify"]
     assert pre["preview_url"] and pre["collect_email"] and pre["pixels"] == {"meta_pixel": "1234567890123456"}
     live = page(r, "2027-03-05")  # schimbarea automată la 00:00 în Ziua Z
-    assert live["mode"] == "live" and [b["platform"] for b in live["buttons"]] == ["spotify", "apple_music"]
+    assert live["mode"] == "live" and [b["platform"] for b in live["buttons"]] == ["spotify", "youtube_music"]
     assert live["preview_url"] is None and not live["collect_email"]
 
     assert raises(add_fan, r, "fan@x.ro", False, "2027-02-01") and raises(add_fan, r, "nu-e-email", True, "2027-02-01")
     r = add_fan(add_fan(r, "Fan@X.ro", True, "2027-02-01"), "fan@x.ro ", True, "2027-02-02")
     assert r["fans"] == [{"email": "fan@x.ro", "consent_at": "2027-02-01"}]
 
-    r = track_click(track_click(track_click(r, "spotify", "RO", "instagram"), "spotify", "MD"), "apple_music", "RO")
+    r = track_click(track_click(track_click(r, "spotify", "RO", "instagram"), "spotify", "MD"), "youtube_music", "RO")
     assert raises(track_click, r, "napster")
     s = stats(r)
-    assert s["total_clicks"] == 3 and s["fans"] == 1 and list(s["platform"]) == ["spotify", "apple_music"]
+    assert s["total_clicks"] == 3 and s["fans"] == 1 and list(s["platform"]) == ["spotify", "youtube_music"]
     assert s["country"] == {"RO": 2, "MD": 1} and s["source"] == {"instagram": 1}
     assert json.loads(json.dumps(r)) == r
 

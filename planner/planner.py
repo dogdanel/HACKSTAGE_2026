@@ -16,7 +16,7 @@ DUE_SOON = 3
 # (id, offset în zile față de Ziua Z, fază, titlu)
 MILESTONES = [
     ("upload", -28, "Ingestie & Pitching", "Upload final la distribuitor: WAV 24-bit/44.1kHz+ și copertă 3000x3000"),
-    ("pitch", -21, "Ingestie & Pitching", "Pitch editorial Spotify for Artists / Apple Music (cel târziu cu 14 zile înainte)"),
+    ("pitch", -21, "Ingestie & Pitching", "Pitch editorial în Spotify for Artists (cel târziu cu 14 zile înainte)"),
     ("presave", -21, "Ingestie & Pitching", "Activează pre-save-ul după ce ai ISRC/UPC de la distribuitor"),
     ("assets", -14, "Teasing & Content", "Spotify Canvas (3-8s), snippet-uri Reels/TikTok, story-uri cu countdown"),
     ("blast", -7, "Teasing & Content", "Pregătește email/SMS-ul pentru fanii cu pre-save"),
@@ -156,7 +156,7 @@ FIELDS = [
     ("preview_url", "Smart link", False, _url()),  # 15-30s încărcate de artist, pentru pagina de pre-save
     ("presave_spotify", "Smart link", False, _url()),  # link-ul de pre-save de la distribuitor
     ("spotify", "Smart link", False, _url("open.spotify.com")),
-    ("apple_music", "Smart link", False, _url("music.apple.com")),
+    ("youtube_music", "Smart link", False, _url("music.youtube.com")),
     ("meta_pixel", "Smart link", False, _pattern(r"\d{15,16}", "Meta Pixel ID")),
     ("tiktok_pixel", "Smart link", False, _pattern(r"[A-Z0-9]{20}", "TikTok Pixel ID")),
     ("google_analytics", "Smart link", False, _pattern(r"G-[A-Z0-9]{6,12}", "Google Analytics ID (G-...)")),

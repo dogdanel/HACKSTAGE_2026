@@ -1,6 +1,6 @@
 """Smart link-ul lansării: aceeași adresă (app.ro/artist/piesa) e pagină de pre-save până în Ziua Z, apoi pagină de ascultare.
 
-Link-urile se completează în vault cu planner.set_field (spotify, apple_music, presave_spotify, cover_url...).
+Link-urile se completează în vault cu planner.set_field (spotify, youtube_music, presave_spotify, cover_url...).
 Site-ul randează ce întoarce page(); click-urile și emailurile fanilor se salvează tot în dict-ul release-ului:
     r = reserve_slug(r, taken=slug-urile deja folosite)
     page(r, today)                       -> {mode: "soon"|"presave"|"live", buttons, ...}
@@ -13,7 +13,7 @@ import unicodedata
 from planner import _day
 
 # (cheie în vault, etichetă buton); ordinea = ordinea butoanelor pe pagină
-LISTEN = [("spotify", "Spotify"), ("apple_music", "Apple Music")]
+LISTEN = [("spotify", "Spotify"), ("youtube_music", "YouTube Music")]
 PRESAVE = [("presave_spotify", "Pre-Save pe Spotify")]
 PIXELS = ("meta_pixel", "tiktok_pixel", "google_analytics")
 
