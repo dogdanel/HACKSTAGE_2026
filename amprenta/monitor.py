@@ -288,6 +288,60 @@ def report_csv(t_from, t_to, kind="rezumat", song_id=None):
     return "﻿" + out.getvalue()
 
 
+def location_sheet(loc, t_from, t_to, fmt="html"):
+    """Fisa unei locatii fizice (telefonul cu Amprenta Live, statia "<loc> · Live"): piesele recunoscute acolo,
+    pe piesa si pe fiecare difuzare. Coloana de autori ramane de completat: baza stie doar artistul."""
+    import csv, html, io
+    c, station = fp.db(), f"{loc} · Live"
+    args = (station, t_from, t_to)
+    summary = c.execute("SELECT s.artist,s.title,s.seconds,COUNT(*),MIN(d.ts),MAX(d.ts) FROM detections d JOIN songs s ON s.id=d.song_id "
+                        "WHERE d.station=? AND d.ts>=? AND d.ts<? AND d.score>=0 GROUP BY d.song_id ORDER BY COUNT(*) DESC, s.artist", args).fetchall()
+    plays = c.execute("SELECT d.ts,s.artist,s.title,d.offset_s,d.score FROM detections d JOIN songs s ON s.id=d.song_id "
+                      "WHERE d.station=? AND d.ts>=? AND d.ts<? AND d.score>=0 ORDER BY d.ts", args).fetchall()
+    day = lambda ts: time.strftime("%d.%m.%Y %H:%M", time.localtime(ts))
+    mss = lambda x: "" if x is None else f"{int(max(0, x) // 60)}:{int(max(0, x) % 60):02d}"   # proba poate incepe inainte de piesa
+    if fmt == "csv":
+        out = io.StringIO()
+        w = csv.writer(out, delimiter=";")
+        w.writerow(["Locatie", loc]); w.writerow(["Perioada", f"{day(t_from)} - {day(t_to)}"]); w.writerow([])
+        w.writerow(["Artist", "Piesa", "Autori (compozitor, textier)", "Durata piesei", "Difuzari", "Prima difuzare", "Ultima difuzare"])
+        for artist, title, sec, n, a, b in summary:
+            w.writerow([artist, title, "", mss(sec), n, day(a), day(b)])
+        w.writerow([]); w.writerow(["Data si ora", "Artist", "Piesa", "Minutul din piesa", "Scor potrivire"])
+        for ts, artist, title, off, score in plays:
+            w.writerow([day(ts), artist, title, mss(off), score])
+        return "\ufeff" + out.getvalue()
+    e = html.escape
+    rows = "".join(f"<tr><td>{e(a)}</td><td>{e(t)}</td><td class=fill></td><td>{mss(sec)}</td><td class=n>{n}</td><td>{day(x)}</td><td>{day(y)}</td></tr>"
+                   for a, t, sec, n, x, y in summary) or "<tr><td colspan=7>Nicio piesă recunoscută în perioada aleasă.</td></tr>"
+    det = "".join(f"<tr><td>{day(ts)}</td><td>{e(a)}</td><td>{e(t)}</td><td>{mss(off)}</td><td class=n>{sc}</td></tr>" for ts, a, t, off, sc in plays)
+    total = sum(r[3] for r in summary)
+    return f"""<!doctype html><html lang="ro"><head><meta charset="utf-8"><title>Fișa locației {e(loc)}</title>
+<style>body{{font:14px/1.45 Helvetica,Arial,sans-serif;color:#111;max-width:1000px;margin:32px auto;padding:0 24px}}
+h1{{font-size:26px;margin:0 0 4px}}h2{{font-size:17px;margin:32px 0 8px}}table{{width:100%;border-collapse:collapse}}
+th,td{{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}}th{{background:#eee}}.n{{text-align:right}}
+.fill{{min-width:160px}}.meta td{{border:0;padding:2px 12px 2px 0}}.note{{color:#444;font-size:12.5px;margin-top:24px}}
+.sign{{margin-top:40px;display:flex;justify-content:space-between}}button{{font:inherit;padding:8px 16px;margin-bottom:16px}}
+@media print{{button{{display:none}}body{{margin:0}}}}</style></head><body>
+<button onclick="print()">Tipărește sau salvează PDF</button>
+<h1>Fișa locației: {e(loc)}</h1>
+<table class=meta><tr><td>Perioada</td><td><b>{day(t_from)} - {day(t_to)}</b></td></tr>
+<tr><td>Piese distincte</td><td><b>{len(summary)}</b></td></tr><tr><td>Difuzări recunoscute</td><td><b>{total}</b></td></tr>
+<tr><td>Generată la</td><td>{day(time.time())}</td></tr>
+<tr><td>Organizator / utilizator</td><td>....................................................... CUI ....................</td></tr>
+<tr><td>Eveniment</td><td>.......................................................................................</td></tr></table>
+<h2>Piese difuzate</h2>
+<table><tr><th>Artist</th><th>Piesa</th><th>Autori (compozitor, textier)</th><th>Durata</th><th>Difuzări</th><th>Prima</th><th>Ultima</th></tr>{rows}</table>
+<h2>Fiecare difuzare</h2>
+<table><tr><th>Data și ora</th><th>Artist</th><th>Piesa</th><th>Minutul din piesă</th><th>Scor</th></tr>{det}</table>
+<p class=note>Generată automat de Amprenta: un telefon din locație cu aplicația Amprenta Live ascultă 12 secunde la fiecare 30 de secunde,
+iar piesa e recunoscută prin amprentă audio. Sunt listate doar piesele din baza Amprenta; o piesă difuzată de mai multe ori la rând
+se numără o singură dată. Lista e o evidență de lucru. Formularul cerut de organismele de gestiune colectivă (UCMR-ADA, CREDIDAM, UPFR)
+se verifică la fiecare organism.</p>
+<div class=sign><span>Întocmit: ..............................</span><span>Semnătura: ..............................</span></div>
+</body></html>"""
+
+
 JUNK = re.compile(r"\s*[\(\[][^\)\]]*(official|oficial|video|audio|lyric|versuri|visualizer|hd|4k)[^\)\]]*[\)\]]", re.I)
 
 
@@ -400,6 +454,25 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(502, {"error": str(e)[:300]})
         if u.path.startswith("/studio/"):
             return self.send_studio_file(u.path[len("/studio/"):])
+        if self.path.startswith("/api/fisa?"):
+            q = parse_qs(urlparse(self.path).query)
+            try:
+                loc, a, b = q["loc"][0].strip(), float(q["from"][0]), float(q["to"][0])
+                fmt = q.get("format", ["html"])[0]
+                assert 0 < len(loc) <= 60 and 0 < b - a <= 366 * 86400 and fmt in ("html", "csv")
+            except (KeyError, ValueError, AssertionError):
+                return self.send_error(400, "loc, from si to (secunde epoch), format=html|csv")
+            body = location_sheet(loc, a, b, fmt).encode("utf-8")
+            self.send_response(200)
+            if fmt == "csv":
+                safe = re.sub(r"[^A-Za-z0-9_-]+", "-", loc).strip("-") or "locatie"
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="fisa-{safe}-{time.strftime("%Y%m%d", time.localtime(a))}.csv"')
+            else:
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if self.path.startswith("/api/export?"):
             q = parse_qs(urlparse(self.path).query)
             try:

@@ -1,0 +1,24 @@
+# Hub pentru Artiști
+
+> Instrument pentru artiști și case de discuri, făcut pentru HACKSTAGE 2026 (București, 12-13 decembrie 2026) de echipa gr.AI ([gr-ai.ro](https://gr-ai.ro)). De la linkul YouTube al unei piese dă trei rezultate: clipuri verticale tăiate pe hook (Studio), difuzările la radio, TV și în sală prin amprentă audio (Amprenta) și părerea fanilor din comentarii (Fan Pulse).
+
+## Module
+
+- [Studio](index.html#studio): găsește hook-ul piesei; clip UGC 1080x1920, 15 s, -14 LUFS; Canvas Spotify 8 s; variante sped up și slowed + reverb.
+- [Amprenta](index.html#amprenta): amprentă audio; 899 de posturi radio românești ascultate 10 s la fiecare 30 s, canale TV de muzică, telefoane din sală.
+- [Fan Pulse](index.html#fan-pulse): cele mai apreciate comentarii YouTube, procent pozitive și critice, minute citate de fani.
+
+## Exemplu măsurat (12 decembrie 2026)
+
+- [O piesă, trei răspunsuri](index.html#piesa): „Atâtea inimi”, florianrus x Holy Molly, 2:33. Hook la 2:03, 126 BPM. 7 difuzări pe 6 posturi. 65% din 114 comentarii pozitive, 0% critice.
+
+## Întrebări
+
+- [Întrebări frecvente](index.html#intrebari)
+
+## Amprenta Live și drepturile de autor
+
+- [Cum recunoaște piesa](index.html#cum-recunoaste): spectrogramă, vârfuri, perechi de vârfuri transformate în numere, potrivire după distanța în timp.
+- [Aplicația Amprenta Live](index.html#aplicatia): Android 4.4+, ascultă 12 s la fiecare 30 s în sală; APK la [media/amprenta-live.apk](media/amprenta-live.apk).
+- [De ce contează pentru drepturile de autor](index.html#drepturi): UCMR-ADA, CREDIDAM și UPFR împart banii din difuzări după listele raportate de posturi; Amprenta dă artistului o listă independentă.
+- [Pentru cluburi: fișa locației](index.html#cluburi): lista pieselor recunoscute în club de telefonul din sală, cu difuzări și ore; de tipărit, PDF sau CSV; câmpuri pentru organizator, CUI, eveniment și autori.

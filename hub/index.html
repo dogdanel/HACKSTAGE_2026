@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub pentru Artiști: clipuri, difuzări la radio și TV, părerea fanilor</title>
+<meta name="description" content="Hub pentru Artiști pornește de la un link YouTube și dă, pentru aceeași piesă: clipuri verticale de 15 secunde tăiate pe hook, difuzările la radio, TV și în sală, și ce spun fanii în comentarii.">
+<!-- mockup local: canonical si og:url se pun cand pagina are domeniu -->
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ro_RO">
+<meta property="og:title" content="Hub pentru Artiști">
+<meta property="og:description" content="Un link YouTube. Clipuri verticale, difuzări la radio și TV și părerea fanilor, pentru aceeași piesă.">
+<meta property="og:image" content="media/ugc.jpg">
+<meta name="theme-color" content="#0f0f0f">
+<link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "#hub",
+      "name": "Hub pentru Artiști",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Windows, macOS, Linux, Android (aplicația Amprenta Live)",
+      "inLanguage": "ro",
+      "description": "Instrument pentru artiști și case de discuri: de la un link YouTube produce clipuri verticale tăiate pe hook, urmărește difuzările piesei la radio, TV și în sală prin amprentă audio și rezumă comentariile fanilor.",
+      "featureList": [
+        "Studio: găsește hook-ul piesei și face un clip vertical 1080x1920 de 15 secunde, un Canvas de 8 secunde și variantele sped up și slowed + reverb",
+        "Amprenta: recunoaște piesa după sunet pe aproximativ 900 de posturi de radio românești, canale TV de muzică și telefoane din sală",
+        "Fișa locației: lista pieselor date într-un club sau la un eveniment, făcută automat de telefonul din sală, de tipărit, PDF sau CSV",
+        "Fan Pulse: citește cele mai apreciate comentarii YouTube și spune ce procent sunt pozitive, ce critică fanii și ce momente din piesă citează"
+      ],
+      "isAccessibleForFree": true,
+      "creator": { "@type": "Organization", "name": "gr.AI", "url": "https://gr-ai.ro" },
+      "about": "Proiect făcut pentru hackathonul HACKSTAGE 2026, București"
+    },
+    {
+      "@type": "MobileApplication",
+      "name": "Amprenta Live",
+      "operatingSystem": "Android 4.4+",
+      "applicationCategory": "MultimediaApplication",
+      "softwareVersion": "29951245",
+      "downloadUrl": "media/amprenta-live.apk",
+      "fileSize": "20 KB",
+      "description": "Aplicație Android care ascultă muzica dintr-o sală și o trimite la panoul Amprenta pentru recunoaștere.",
+      "isPartOf": { "@id": "#hub" }
+    },
+    {
+      "@type": "MusicRecording",
+      "@id": "#atatea-inimi",
+      "name": "Atâtea inimi",
+      "byArtist": [{ "@type": "MusicGroup", "name": "florianrus" }, { "@type": "MusicGroup", "name": "Holy Molly" }],
+      "duration": "PT2M33S",
+      "url": "https://www.youtube.com/watch?v=vAVQBYoljO0"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Ce este Hub pentru Artiști?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Un instrument care pornește de la linkul YouTube al unei piese și dă trei rezultate: clipuri verticale gata de postat (Studio), difuzările piesei la radio, TV și în sală (Amprenta) și părerea fanilor din comentarii (Fan Pulse)." } },
+        { "@type": "Question", "name": "Ce posturi ascultă Amprenta?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Lista are 899 de posturi de radio românești, plus canale TV de muzică. Fiecare post e ascultat 10 secunde la fiecare 30 de secunde. Pe 12 decembrie 2026 răspundeau 685 dintre ele. Telefoanele cu aplicația Amprenta Live adaugă sala de concert sau clubul." } },
+        { "@type": "Question", "name": "Ce format au clipurile din Studio?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Clipul UGC are 1080x1920 pixeli, 15 secunde și sunet la -14 LUFS, formatul cerut de TikTok, Reels și Shorts. Canvas-ul pentru Spotify are 8 secunde, fără sunet. Variantele audio sunt originalul, sped up și slowed + reverb." } },
+        { "@type": "Question", "name": "De unde vin datele Fan Pulse?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Din comentariile publice ale videoclipului de pe YouTube, cele mai apreciate. Fan Pulse le clasează în pozitive, critice și neutre și extrage minutele din piesă pe care fanii le citează." } },
+        { "@type": "Question", "name": "De ce contează Amprenta pentru drepturile de autor?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Banii pentru muzica difuzată la radio și TV se împart de UCMR-ADA, CREDIDAM și UPFR după listele de difuzare raportate de posturi. Amprenta îi dă artistului o listă proprie, cu postul, ora și secunda din piesă, pe care o poate compara cu raportul postului. E o dovadă de lucru, nu un document oficial." } },
+        { "@type": "Question", "name": "Ce primește un club de la Amprenta?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Fișa locației: lista pieselor recunoscute în sală de telefonul cu Amprenta Live, cu numărul de difuzări și orele, pe perioada aleasă. Se tipărește sau se salvează PDF, are câmpuri pentru organizator, CUI și eveniment și iese și în CSV. Coloana de autori e pregătită pentru raportarea către organismele de gestiune colectivă." } },
+        { "@type": "Question", "name": "Cine a făcut Hub pentru Artiști?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Echipa gr.AI (gr-ai.ro), pentru hackathonul HACKSTAGE 2026, București, 12 și 13 decembrie 2026." } }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --ground:#0f0f0f; --surface:#171717; --raised:#262626; --control:#3a3a3a;
+  --text:#fdfdfd; --muted:#c4c4c4; --faint:#9a9a9a; --gold:#b7a985; --gold-fill:#a69467; --red:#e5566f;
+  --display:"Montserrat", "Helvetica Neue", Arial, sans-serif; --body:Helvetica, Arial, sans-serif;
+  --edge:clamp(16px, 3.2vw, 48px); --section:clamp(112px, 14vw, 200px);
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+html { background:var(--ground); scroll-behavior:smooth; scroll-padding-top:72px; }
+body { font:400 17px/1.55 var(--body); color:var(--text); -webkit-font-smoothing:antialiased; }
+img, video { display:block; max-width:100%; }
+a { color:inherit; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+::selection { background:var(--gold); color:#111; }
+.wrap { padding:0 var(--edge); max-width:1520px; margin:0 auto; }
+.num { font-variant-numeric:tabular-nums; }
+
+/* bara de sus */
+.top { position:sticky; top:0; z-index:10; background:var(--ground); }
+.top .wrap { height:64px; display:flex; align-items:center; gap:28px; }
+.brand { font:800 18px/1 var(--display); text-transform:uppercase; letter-spacing:.02em; text-decoration:none; white-space:nowrap; }
+.top nav { display:flex; gap:24px; margin-left:auto; }
+.top nav a { text-decoration:none; color:var(--muted); font-size:15px; transition:color .15s; }
+.top nav a:hover { color:var(--text); }
+.btn { display:inline-flex; align-items:center; height:44px; padding:0 22px; background:var(--gold-fill); color:#151515; font:600 15px/1 var(--body); text-decoration:none; border:0; cursor:pointer; transition:background .15s, transform .15s cubic-bezier(.16,1,.3,1); }
+.btn:hover { background:var(--gold); }
+.btn:active { transform:scale(.97); }
+.btn.ghost { background:var(--raised); color:var(--text); }
+.btn.ghost:hover { background:var(--control); }
+
+/* prima ecranare */
+.hero { padding-top:clamp(32px, 5vw, 72px); display:grid; grid-template-columns:minmax(0, 1fr) minmax(280px, 30vw); gap:clamp(24px, 4vw, 64px); align-items:center; }
+h1 { font:800 clamp(42px, 7.2vw, 128px)/.88 var(--display); text-transform:uppercase; letter-spacing:-.03em; }
+.lede { font-size:clamp(19px, 1.6vw, 24px); line-height:1.4; max-width:34ch; margin-top:36px; }
+.actions { display:flex; gap:12px; margin-top:32px; flex-wrap:wrap; }
+.hero-media { position:relative; aspect-ratio:9/16; width:min(100%, calc((100vh - 120px) * 9 / 16)); justify-self:end; background:var(--surface); overflow:hidden; }
+.hero-media video { width:100%; height:100%; object-fit:cover; }
+.hero-media figcaption { position:absolute; left:0; right:0; bottom:0; padding:48px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.72)); font-size:14px; color:var(--muted); }
+
+.facts { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin-top:clamp(40px, 5vw, 72px); }
+.fact { background:var(--surface); padding:24px; }
+.fact b { display:block; font:700 clamp(34px, 3.6vw, 56px)/1 var(--display); color:var(--gold); }
+.fact span { display:block; margin-top:10px; color:var(--muted); font-size:15px; }
+
+section { padding-top:var(--section); }
+h2 { font:800 clamp(36px, 4.8vw, 76px)/.95 var(--display); text-transform:uppercase; letter-spacing:-.02em; max-width:16ch; }
+.intro { font-size:clamp(18px, 1.4vw, 21px); max-width:52ch; margin-top:24px; }
+.intro b { color:var(--gold); font-weight:700; }
+
+/* linia piesei: lucrul viu */
+.line { margin-top:48px; background:var(--surface); padding:clamp(20px, 3vw, 40px); }
+.layers { display:flex; gap:8px; flex-wrap:wrap; }
+.layer { height:38px; padding:0 16px; border:0; background:var(--raised); color:var(--muted); font:500 14px/1 var(--body); cursor:pointer; display:inline-flex; align-items:center; gap:10px; transition:background .15s, color .15s; }
+.layer i { width:10px; height:10px; display:block; }
+.layer[aria-pressed="true"] { background:var(--control); color:var(--text); }
+.layer[aria-pressed="false"] i { opacity:.3; }
+.track { position:relative; height:132px; margin-top:28px; }
+.bar { position:absolute; left:0; right:0; top:58px; height:16px; background:var(--raised); }
+.ticks { position:absolute; left:0; right:0; top:84px; display:flex; justify-content:space-between; color:var(--faint); font-size:13px; }
+.mark { position:absolute; border:0; cursor:pointer; padding:0; transform:translateX(-50%); }
+.mark.studio { top:50px; height:32px; background:var(--gold); transform:none; transform-origin:left center; }
+.mark.radio { top:20px; width:14px; height:14px; background:var(--text); border-radius:50%; }
+.mark.fans { top:104px; width:14px; height:14px; background:var(--red); }
+.mark:hover, .mark.on { outline:2px solid var(--text); outline-offset:3px; }
+.track.hide-studio .studio, .track.hide-radio .radio, .track.hide-fans .fans { display:none; }
+.readout { margin-top:24px; min-height:56px; font-size:18px; max-width:70ch; }
+.readout b { color:var(--gold); }
+
+/* studio */
+.studio-grid { display:grid; grid-template-columns:minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1fr); gap:4px; margin-top:48px; align-items:start; }
+.copy { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); align-self:stretch; display:flex; flex-direction:column; gap:20px; }
+.copy dl { display:grid; grid-template-columns:auto 1fr; gap:10px 20px; }
+.copy dt { color:var(--faint); }
+.copy dd { font-weight:700; }
+.clip { position:relative; aspect-ratio:9/16; background:var(--surface); overflow:hidden; }
+.clip video { width:100%; height:100%; object-fit:cover; }
+.clip figcaption { position:absolute; left:12px; top:12px; background:rgba(10,10,10,.82); padding:8px 12px; font:700 13px/1 var(--display); text-transform:uppercase; letter-spacing:.02em; }
+.sounds { display:grid; gap:4px; margin-top:auto; }
+.sound { display:flex; align-items:center; gap:14px; width:100%; height:56px; padding:0 16px; border:0; background:var(--raised); color:var(--text); font:500 16px/1 var(--body); cursor:pointer; text-align:left; transition:background .15s; }
+.sound:hover { background:var(--control); }
+.sound .ic { width:0; height:0; border-left:12px solid var(--gold); border-top:8px solid transparent; border-bottom:8px solid transparent; }
+.sound[aria-pressed="true"] .ic { width:12px; height:16px; border:0; background:linear-gradient(90deg, var(--gold) 0 4px, transparent 4px 8px, var(--gold) 8px); }
+.sound small { margin-left:auto; color:var(--faint); font-size:14px; }
+
+/* amprenta */
+.print { margin-top:48px; background:#050505; }
+.print img { width:100%; height:clamp(180px, 22vw, 340px); object-fit:cover; image-rendering:auto; }
+.print figcaption { padding:14px 20px; color:var(--faint); font-size:14px; }
+.radio-grid { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:4px; margin-top:4px; }
+.stations { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); }
+.stations h3, .reach h3 { font:700 20px/1.2 var(--display); text-transform:uppercase; margin-bottom:18px; }
+.stations ol { list-style:none; }
+.stations li { display:flex; gap:16px; align-items:baseline; padding:10px 0; }
+.stations li + li { border-top:4px solid var(--ground); }
+.stations li span { color:var(--faint); margin-left:auto; white-space:nowrap; }
+.reach { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); display:grid; grid-template-columns:1fr 1fr; gap:28px 20px; align-content:start; }
+.reach h3 { grid-column:1 / -1; margin-bottom:0; }
+.reach b { display:block; font:700 clamp(34px, 3.4vw, 52px)/1 var(--display); }
+.reach span { display:block; color:var(--muted); font-size:15px; margin-top:8px; }
+
+/* fan pulse */
+.pulse { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:4px; margin-top:48px; }
+.meter { background:var(--surface); padding:clamp(20px, 3vw, 44px); }
+.meter .big { font:800 clamp(96px, 14vw, 220px)/.8 var(--display); color:var(--gold); letter-spacing:-.04em; }
+.meter p { margin-top:20px; font-size:19px; max-width:36ch; }
+.split { display:flex; height:16px; margin-top:32px; background:var(--raised); }
+.split i { display:block; height:100%; background:var(--gold); transform-origin:left; }
+.legend { display:flex; justify-content:space-between; margin-top:10px; color:var(--faint); font-size:14px; }
+.quotes { display:grid; gap:4px; align-content:start; }
+blockquote { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); }
+blockquote p { font:500 clamp(22px, 2vw, 30px)/1.25 var(--display); }
+blockquote footer { margin-top:16px; color:var(--faint); font-size:15px; }
+.moments { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); }
+.moments p { color:var(--muted); }
+.moments p b { color:var(--text); }
+
+/* cum functioneaza */
+.how { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; margin-top:48px; list-style:none; }
+.how li { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); }
+.how h3 { font:700 22px/1.15 var(--display); text-transform:uppercase; margin-bottom:14px; }
+.how p { color:var(--text); }
+
+/* intrebari */
+.faq { margin-top:48px; display:grid; gap:4px; max-width:1040px; }
+.faq details { background:var(--surface); }
+.faq summary { cursor:pointer; list-style:none; padding:22px clamp(20px, 2.4vw, 32px); font:700 clamp(18px, 1.6vw, 22px)/1.25 var(--display); display:flex; justify-content:space-between; gap:20px; }
+.faq summary::-webkit-details-marker { display:none; }
+.faq summary::after { content:"+"; color:var(--gold); font-size:28px; line-height:.8; transition:transform .2s; }
+.faq details[open] summary::after { transform:rotate(45deg); }
+.faq details p { padding:0 clamp(20px, 2.4vw, 32px) 24px; max-width:68ch; }
+
+footer.end { padding:var(--section) 0 40px; }
+.end .mark-word { font:800 clamp(56px, 12.4vw, 220px)/.84 var(--display); text-transform:uppercase; letter-spacing:-.04em; color:var(--gold); }
+.end .meta { display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap; margin-top:40px; color:var(--faint); font-size:14px; }
+.end .meta p { max-width:62ch; }
+.end .meta a, .faq a { color:var(--gold); }
+
+
+/* recunoastere, aplicatie, drepturi */
+.how.steps4 { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+.app-grid { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); gap:4px; margin-top:48px; }
+.app-copy { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); }
+.app-copy .intro { margin-top:0; }
+.ticks-list { list-style:none; margin-top:24px; display:grid; gap:12px; }
+.ticks-list li { padding-left:22px; position:relative; }
+.ticks-list li::before { content:""; position:absolute; left:0; top:.55em; width:10px; height:10px; background:var(--gold); }
+.download { background:var(--raised); padding:clamp(20px, 2.4vw, 36px); display:flex; flex-direction:column; gap:22px; }
+.download h3, .rights-card h3 { font:700 22px/1.15 var(--display); text-transform:uppercase; }
+.btn.dl { height:56px; font-size:16px; align-self:flex-start; }
+.download dl { display:grid; grid-template-columns:auto 1fr; gap:8px 20px; font-size:15px; }
+.download dt { color:var(--faint); }
+.download .hash { font-size:12px; word-break:break-all; color:var(--muted); }
+.install { padding-left:20px; display:grid; gap:10px; font-size:16px; }
+.install code { font-family:inherit; color:var(--gold); }
+.rights { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; margin-top:48px; }
+.rights-lead { grid-column:1 / -1; background:var(--surface); padding:clamp(20px, 3vw, 44px); display:grid; grid-template-columns:1fr 1fr; gap:24px 48px; font-size:clamp(18px, 1.4vw, 21px); }
+.rights-lead b { color:var(--gold); }
+.rights-card { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); }
+.rights-card p { margin-top:14px; }
+
+.club-grid { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:4px; margin-top:48px; align-items:start; }
+.club-copy { background:var(--surface); padding:clamp(20px, 2.4vw, 36px); }
+.club-copy .intro { margin-top:0; }
+.club-shot { background:#fff; }
+.club-shot img { width:100%; height:auto; }
+.club-shot figcaption { background:var(--surface); color:var(--faint); font-size:14px; padding:12px 16px; }
+@media (max-width: 980px) {
+  .top nav { display:none; }
+  .hero { grid-template-columns:1fr; }
+  .hero-media { max-width:420px; }
+  .facts { grid-template-columns:1fr; }
+  .studio-grid { grid-template-columns:1fr 1fr; }
+  .studio-grid .copy { grid-column:1 / -1; }
+  .radio-grid, .pulse, .how, .how.steps4, .app-grid, .rights, .rights-lead, .club-grid { grid-template-columns:1fr; }
+}
+@media (max-width: 560px) {
+  .top .btn { display:none; }
+  .ticks span:nth-child(even) { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">Hub pentru Artiști</a>
+    <nav aria-label="Secțiuni">
+      <a href="#studio">Studio</a>
+      <a href="#amprenta">Amprenta</a>
+      <a href="#aplicatia">Aplicația</a>
+      <a href="#drepturi">Drepturi de autor</a>
+      <a href="#cluburi">Cluburi</a>
+      <a href="#fan-pulse">Fan Pulse</a>
+      <a href="#intrebari">Întrebări</a>
+    </nav>
+    <a class="btn" href="http://127.0.0.1:8040/">Deschide panoul</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1 data-rise>Hub pentru<br> Artiști</h1>
+        <p class="lede" data-rise>Pui linkul YouTube al piesei. Primești clipurile verticale, difuzările la radio și TV și ce spun fanii, pentru aceeași piesă.</p>
+        <div class="actions" data-rise>
+          <a class="btn" href="http://127.0.0.1:8040/">Încearcă pe o piesă</a>
+          <a class="btn ghost" href="#piesa">Vezi un exemplu</a>
+        </div>
+      </div>
+      <figure class="hero-media" data-rise>
+        <video src="media/ugc.mp4" poster="media/ugc.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Clipul vertical generat de Studio din „Atâtea inimi”"></video>
+        <figcaption>Clip generat automat din „Atâtea inimi”, florianrus x Holy Molly</figcaption>
+      </figure>
+    </div>
+
+    <div class="facts" data-stagger>
+      <p class="fact"><b class="num">15 s</b><span>clip tăiat pe hook, găsit singur la 2:03</span></p>
+      <p class="fact"><b class="num" data-count="7">7</b><span>difuzări pe 6 posturi de radio, într-o dimineață</span></p>
+      <p class="fact"><b class="num" data-count="65" data-suffix="%">65%</b><span>dintre cele 114 comentarii analizate sunt pozitive</span></p>
+    </div>
+
+    <section id="piesa" aria-labelledby="piesa-t">
+      <h2 id="piesa-t" data-rise>O piesă, trei răspunsuri</h2>
+      <p class="intro" data-rise>Exemplul de pe pagină e „Atâtea inimi”, 2:33, măsurat pe 12 decembrie 2026. Hook-ul ales de Studio începe la <b>2:03</b>. Aceeași secundă apare și în comentariile fanilor: „la min 2:03-2:04”.</p>
+
+      <div class="line" data-rise>
+        <div class="layers" role="group" aria-label="Ce arată linia piesei">
+          <button class="layer" type="button" aria-pressed="true" data-layer="studio"><i style="background:var(--gold)"></i>Studio: hook-ul</button>
+          <button class="layer" type="button" aria-pressed="true" data-layer="radio"><i style="background:var(--text);border-radius:50%"></i>Amprenta: unde era piesa la radio</button>
+          <button class="layer" type="button" aria-pressed="true" data-layer="fans"><i style="background:var(--red)"></i>Fan Pulse: minute citate</button>
+        </div>
+        <div class="track" id="track" aria-label="Linia piesei, de la 0:00 la 2:33">
+          <div class="bar"></div>
+          <div class="ticks num" aria-hidden="true"><span>0:00</span><span>0:30</span><span>1:00</span><span>1:30</span><span>2:00</span><span>2:33</span></div>
+        </div>
+        <p class="readout" id="readout" aria-live="polite">Apasă pe un semn de pe linie. Banda aurie pornește hook-ul.</p>
+        <noscript><p class="readout">Hook: 2:03,8-2:18,8. Radio: piesa recunoscută la 0:01, 0:07, 0:17, 0:33, 0:37, 0:38 și 0:57 din piesă. Fani: minutele 0:23, 1:01, 1:53, 2:03 și 2:17.</p></noscript>
+      </div>
+    </section>
+
+    <section id="studio" aria-labelledby="studio-t">
+      <h2 id="studio-t" data-rise>Studio: clipuri din piesă</h2>
+      <p class="intro" data-rise>Studio ascultă piesa întreagă, găsește partea care se repetă și are cea mai multă energie, apoi taie video-ul pe bătăi și urmărește fața artistului în fiecare cadru.</p>
+      <div class="studio-grid" data-stagger>
+        <div class="copy">
+          <dl class="num">
+            <dt>Hook</dt><dd>2:03,8-2:18,8</dd>
+            <dt>Tempo</dt><dd>126 BPM</dd>
+            <dt>Clip UGC</dt><dd>1080x1920, 15 s, −14 LUFS</dd>
+            <dt>Canvas</dt><dd>8 s, fără sunet</dd>
+            <dt>Timp</dt><dd>2 min 40 s, cu descărcarea</dd>
+          </dl>
+          <div class="sounds" role="group" aria-label="Variantele audio ale hook-ului">
+            <button class="sound" type="button" aria-pressed="false" data-src="media/hook.mp3"><span class="ic"></span>Original<small>15 s</small></button>
+            <button class="sound" type="button" aria-pressed="false" data-src="media/hook_sped_up.mp3"><span class="ic"></span>Sped up<small>pentru TikTok</small></button>
+            <button class="sound" type="button" aria-pressed="false" data-src="media/hook_slowed_reverb.mp3"><span class="ic"></span>Slowed + reverb<small>pentru Reels</small></button>
+          </div>
+        </div>
+        <figure class="clip">
+          <video src="media/ugc.mp4" poster="media/ugc.jpg" muted loop playsinline preload="none" data-inview aria-label="Clipul UGC vertical"></video>
+          <figcaption>Clip UGC</figcaption>
+        </figure>
+        <figure class="clip">
+          <video src="media/canvas.mp4" poster="media/canvas.jpg" muted loop playsinline preload="none" data-inview aria-label="Canvas pentru Spotify"></video>
+          <figcaption>Canvas Spotify</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="amprenta" aria-labelledby="amprenta-t">
+      <h2 id="amprenta-t" data-rise>Amprenta: unde se aude piesa</h2>
+      <p class="intro" data-rise>Fiecare piesă primește o amprentă: vârfurile din spectrogramă, legate în perechi. Amprenta ascultă radioul, TV-ul și telefoanele din sală și recunoaște piesa după 10 secunde de sunet, chiar peste zgomot.</p>
+      <figure class="print" data-rise>
+        <img src="media/amprenta-atatea-inimi.png" width="900" height="260" alt="Amprenta audio a piesei Atâtea inimi: puncte aurii pe spectrogramă, vârfurile primelor 20 de secunde">
+        <figcaption>Amprenta „Atâtea inimi”: fiecare punct e un vârf de frecvență din primele 20 de secunde.</figcaption>
+      </figure>
+      <div class="radio-grid" data-stagger>
+        <div class="stations">
+          <h3>Difuzări, 12 decembrie</h3>
+          <ol class="num">
+            <li>Kiss FM<span>15:02 și 11:01</span></li>
+            <li>București FM<span>13:02</span></li>
+            <li>Sighet FM, 89,3<span>12:40</span></li>
+            <li>Adjud FM<span>12:03</span></li>
+            <li>Radio ZU<span>11:38</span></li>
+            <li>Vibe FM Onești, 91,1<span>11:35</span></li>
+          </ol>
+        </div>
+        <div class="reach">
+          <h3>Ce ascultă</h3>
+          <p><b class="num" data-count="899">899</b><span>posturi de radio românești în listă</span></p>
+          <p><b class="num" data-count="685">685</b><span>răspundeau pe 12 decembrie</span></p>
+          <p><b class="num">10 / 30 s</b><span>fiecare post, ascultat continuu pe rând</span></p>
+          <p><b>Sala</b><span>telefoanele cu Amprenta Live trimit ce aud la concert</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="cum-recunoaste" aria-labelledby="rec-t">
+      <h2 id="rec-t" data-rise>Cum recunoaște piesa</h2>
+      <p class="intro" data-rise>Amprenta nu ascultă versurile și nu compară fișiere. Compară forma sunetului, așa că recunoaște piesa și prin difuzorul unui radio, într-o sală plină.</p>
+      <ol class="how steps4" data-stagger>
+        <li><h3>Spectrograma</h3><p>Sunetul devine o imagine: timpul pe orizontală, frecvența pe verticală, intensitatea ca luminozitate.</p></li>
+        <li><h3>Vârfurile</h3><p>Din imagine rămân doar punctele cele mai puternice. Ele supraviețuiesc zgomotului, compresiei radio și difuzoarelor slabe.</p></li>
+        <li><h3>Perechile</h3><p>Vârfurile se leagă în perechi: frecvența primului, a celui de-al doilea și distanța dintre ele. Fiecare pereche devine un număr. Cele 20 de piese din demo au 533.929 de astfel de numere.</p></li>
+        <li><h3>Potrivirea</h3><p>O probă de 10 secunde produce sute de perechi. Dacă multe dintre ele se potrivesc cu aceeași piesă, la aceeași distanță în timp, piesa e recunoscută, împreună cu secunda din piesă.</p></li>
+      </ol>
+    </section>
+
+    <section id="aplicatia" aria-labelledby="app-t">
+      <h2 id="app-t" data-rise>Aplicația Amprenta Live</h2>
+      <div class="app-grid">
+        <div class="app-copy" data-rise>
+          <p class="intro">Un telefon Android pus în sală devine un post de ascultare. Aplicația ascultă 12 secunde la fiecare 30 de secunde și trimite sunetul la laptop, care recunoaște piesa și o pune în panou cu numele locului, de exemplu „Romexpo · Live”.</p>
+          <ul class="ticks-list">
+            <li>Microfonul se deschide fără filtrele de voce ale telefonului, ca muzica să ajungă întreagă.</li>
+            <li>Merge prin Wi-Fi sau prin cablu și încearcă singură toate adresele laptopului.</li>
+            <li>După un restart al telefonului pornește singură și reia ascultarea.</li>
+            <li>Se actualizează singură când laptopul are o versiune nouă.</li>
+            <li>Sunetul nu se păstrează. Laptopul ține doar ultima probă, pentru depanare.</li>
+          </ul>
+        </div>
+        <div class="download" data-rise>
+          <h3>Descarcă pentru Android</h3>
+          <a class="btn dl" href="media/amprenta-live.apk" download="amprenta-live.apk">Descarcă Amprenta Live (APK, 20 KB)</a>
+          <dl class="num">
+            <dt>Versiunea</dt><dd>29951245</dd>
+            <dt>Android</dt><dd>4.4 sau mai nou</dd>
+            <dt>SHA-256</dt><dd class="hash">8603f622a1e341660066a2a9329b7b58fe46ef9e9695e468beae62ab2a3f18b2</dd>
+          </dl>
+          <ol class="install">
+            <li>Deschide fișierul pe telefon și permite instalarea din această sursă. Aplicația nu e în Google Play.</li>
+            <li>În aplicație scrii adresa laptopului (de exemplu <code>http://192.168.1.20:8040</code>), locul și cheia afișată de laptop.</li>
+            <li>Apeși <b>Pornește</b> și lași telefonul la priză, cu ecranul aprins.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="drepturi" aria-labelledby="drepturi-t">
+      <h2 id="drepturi-t" data-rise>Drepturi de autor: banii din difuzări</h2>
+      <div class="rights" data-stagger>
+        <div class="rights-lead">
+          <p>Radiourile și televiziunile plătesc pentru muzica difuzată. Banii ajung la organismele de gestiune colectivă: <b>UCMR-ADA</b> pentru autori și compozitori, <b>CREDIDAM</b> pentru artiștii interpreți, <b>UPFR</b> pentru producătorii de fonograme.</p>
+          <p>Împărțirea se face după listele de difuzare raportate de posturi. Când un post nu trimite lista sau trimite una incompletă, UPFR folosește o medie generală. O piesă difuzată, dar lipsă din listă, nu aduce bani artistului ei.</p>
+        </div>
+        <div class="rights-card"><h3>Lista ta, independentă</h3><p>Amprenta notează fiecare difuzare cu postul, ora și secunda din piesă. Artistul are propria listă, pe care o pune lângă raportul postului.</p></div>
+        <div class="rights-card"><h3>Sala intră în socoteală</h3><p>Telefonul cu Amprenta Live aduce aceeași dovadă din cluburi, concerte și evenimente, unde muzica e tot comunicare publică. Pentru fiecare loc iese o <a href="#cluburi">fișă a locației</a>.</p></div>
+        <div class="rights-card"><h3>Raport gata de trimis</h3><p>Panoul exportă difuzările în CSV, pe piesă și pe perioadă, ca punct de pornire pentru o discuție cu postul sau cu organismul de gestiune. E o dovadă de lucru, nu un document oficial.</p></div>
+      </div>
+    </section>
+
+
+    <section id="cluburi" aria-labelledby="cluburi-t">
+      <h2 id="cluburi-t" data-rise>Pentru cluburi: fișa locației</h2>
+      <div class="club-grid">
+        <div class="club-copy" data-stagger>
+          <p class="intro">Un telefon cu Amprenta Live lăsat în club face singur lista pieselor date în sală. La sfârșitul serii, al săptămânii sau al lunii, panoul scoate fișa locației: ce piese s-au auzit, de câte ori și la ce oră.</p>
+          <ul class="ticks-list">
+            <li>Lista se face în timp ce merge muzica. DJ-ul nu notează nimic și nimeni nu reface setul din memorie.</li>
+            <li>Fișa are câmpurile pentru organizator, CUI, eveniment și semnătură și se tipărește direct sau se salvează PDF.</li>
+            <li>Aceleași date ies și în CSV, pentru Excel sau pentru contabilitate.</li>
+            <li>Coloana de autori (compozitor, textier) e pregătită pentru raportarea către UCMR-ADA, CREDIDAM sau UPFR. Formularul exact se verifică la fiecare organism.</li>
+            <li>Artiștii văd unde le-a fost cântată piesa, iar clubul are o evidență pe care o poate arăta oricând.</li>
+          </ul>
+        </div>
+        <figure class="club-shot" data-rise>
+          <img src="img/fisa-romexpo.jpg" width="1350" height="1110" loading="lazy" alt="Fișa locației Romexpo din 12 decembrie 2026: două piese recunoscute, Habar n-ai tu la 13:24 și Totul pe nimic la 17:16, cu durata, numărul de difuzări și câmpurile pentru organizator">
+          <figcaption>Fișa reală pentru Romexpo, 12 decembrie 2026, făcută de telefonul de la standul nostru.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="fan-pulse" aria-labelledby="fan-t">
+      <h2 id="fan-t" data-rise>Fan Pulse: ce iubesc fanii</h2>
+      <p class="intro" data-rise>Fan Pulse citește cele mai apreciate comentarii de pe YouTube și spune, în câteva secunde, cât de mult le-a plăcut, ce critică și ce minute din piesă citează.</p>
+      <div class="pulse">
+        <div class="meter" data-rise>
+          <div class="big num"><span data-count="65">65</span>%</div>
+          <p>din 114 comentarii sunt pozitive. Niciunul nu critică piesa, restul sunt neutre.</p>
+          <div class="split" role="img" aria-label="65% pozitive, 0% critice, 35% neutre"><i style="width:65%"></i></div>
+          <div class="legend"><span>65% pozitive</span><span>0% critice · 35% neutre</span></div>
+        </div>
+        <div class="quotes" data-stagger>
+          <blockquote>
+            <p>„Ce copii fericiti❤❤❤❤❤”</p>
+            <footer>@HolyMollyMusic, cel mai apreciat comentariu, 44 de aprecieri</footer>
+          </blockquote>
+          <blockquote>
+            <p>„Iubesc piesa și video. O ascult non stop”</p>
+            <footer>Un fan, 8 aprecieri</footer>
+          </blockquote>
+          <div class="moments">
+            <p><b>Minute citate de fani:</b> 0:23, 1:01, 1:53, 2:03 și 2:17. Minutul 2:03 apare de două ori.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="cum" aria-labelledby="cum-t">
+      <h2 id="cum-t" data-rise>Cum funcționează</h2>
+      <ol class="how" data-stagger>
+        <li><h3>Linkul</h3><p>Artistul sau casa de discuri lipește linkul YouTube în panou. Din același link pornesc toate cele trei module.</p></li>
+        <li><h3>Cele trei module</h3><p>Studio face clipurile, Amprenta salvează amprenta și începe să asculte posturile, Fan Pulse citește comentariile. Totul rulează pe laptop.</p></li>
+        <li><h3>Panoul</h3><p>Totul apare într-un singur panou: clipurile de descărcat, harta difuzărilor, raportul CSV și părerea fanilor. Se reîmprospătează la 3 secunde.</p></li>
+      </ol>
+    </section>
+
+    <section id="intrebari" aria-labelledby="faq-t">
+      <h2 id="faq-t" data-rise>Întrebări</h2>
+      <div class="faq" data-stagger>
+        <details><summary>Ce este Hub pentru Artiști?</summary><p>Un instrument care pornește de la linkul YouTube al unei piese și dă trei rezultate: clipuri verticale gata de postat (Studio), difuzările piesei la radio, TV și în sală (Amprenta) și părerea fanilor din comentarii (Fan Pulse).</p></details>
+        <details><summary>Ce posturi ascultă Amprenta?</summary><p>Lista are 899 de posturi de radio românești, plus canale TV de muzică. Fiecare post e ascultat 10 secunde la fiecare 30 de secunde. Pe 12 decembrie 2026 răspundeau 685 dintre ele. Telefoanele cu aplicația Amprenta Live adaugă sala de concert sau clubul.</p></details>
+        <details><summary>Ce format au clipurile din Studio?</summary><p>Clipul UGC are 1080x1920 pixeli, 15 secunde și sunet la −14 LUFS, formatul cerut de TikTok, Reels și Shorts. Canvas-ul pentru Spotify are 8 secunde, fără sunet. Variantele audio sunt originalul, sped up și slowed + reverb.</p></details>
+        <details><summary>De unde vin datele Fan Pulse?</summary><p>Din comentariile publice ale videoclipului de pe YouTube, cele mai apreciate. Fan Pulse le clasează în pozitive, critice și neutre și extrage minutele din piesă pe care fanii le citează.</p></details>
+        <details><summary>Cum funcționează aplicația Amprenta Live?</summary><p>Aplicația pentru Android ascultă 12 secunde la fiecare 30 de secunde și trimite sunetul la laptopul cu panoul. Laptopul recunoaște piesa și o adaugă în panou cu numele locului. Se instalează din fișierul APK de pe această pagină, pe Android 4.4 sau mai nou.</p></details>
+        <details><summary>De ce contează Amprenta pentru drepturile de autor?</summary><p>Banii pentru muzica difuzată la radio și TV se împart de UCMR-ADA, CREDIDAM și UPFR după listele de difuzare raportate de posturi. Amprenta îi dă artistului o listă proprie, cu postul, ora și secunda din piesă, pe care o poate compara cu raportul postului. E o dovadă de lucru, nu un document oficial.</p></details>
+        <details><summary>Ce primește un club de la Amprenta?</summary><p>Fișa locației: lista pieselor recunoscute în sală de telefonul cu Amprenta Live, cu numărul de difuzări și orele, pe perioada aleasă. Se tipărește sau se salvează PDF, are câmpuri pentru organizator, CUI și eveniment și iese și în CSV. Coloana de autori e pregătită pentru raportarea către organismele de gestiune colectivă.</p></details>
+        <details><summary>Cine a făcut Hub pentru Artiști?</summary><p>Echipa <a href="https://gr-ai.ro">gr.AI</a>, pentru hackathonul HACKSTAGE 2026, București, 12 și 13 decembrie 2026.</p></details>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end">
+  <div class="wrap">
+    <p class="mark-word" data-rise>Muzica ta, peste tot.</p>
+    <div class="meta">
+      <p>Hub pentru Artiști, făcut pentru HACKSTAGE 2026 de echipa <a href="https://gr-ai.ro">gr.AI</a> · București, 12-13 decembrie 2026. Cifrele de pe pagină sunt măsurate de module pe 12 decembrie 2026.</p>
+      <p>Imagini și sunet din videoclipul oficial „Atâtea inimi”, florianrus x Holy Molly, folosite pentru demonstrație.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="vendor/motion.js"></script>
+<script>
+// Linia piesei: aceleasi date ca pe pagina (Studio hook.json, Amprenta /api/song, Fan Pulse), masurate pe 12 dec. 2026
+const LEN = 153.4;
+const HOOK = { start: 123.762, length: 15 };
+const RADIO = [[1.5, "Sighet FM", "12:40"], [7.7, "Kiss FM", "11:01"], [17.1, "Kiss FM", "15:02"], [33.2, "București FM", "13:02"],
+               [37.5, "Radio ZU", "11:38"], [38.2, "Vibe FM Onești", "11:35"], [57.7, "Adjud FM", "12:03"]];
+const FANS = [[23, "0:23", 1], [61, "1:01", 1], [113, "1:53", 1], [123, "2:03", 2], [137, "2:17", 1]];
+const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const pct = s => `${(s / LEN * 100).toFixed(2)}%`;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const M = !calm && window.Motion;
+const ease = [.16, 1, .3, 1];
+
+const track = document.getElementById("track"), out = document.getElementById("readout");
+const add = (cls, style, label, text) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = `mark ${cls}`; b.setAttribute("aria-label", label);
+  Object.assign(b.style, style); b.dataset.text = text; track.append(b); return b;
+};
+const hook = add("studio", { left: pct(HOOK.start), width: pct(HOOK.length) }, "Hook-ul ales de Studio",
+  `<b>Studio</b>: hook-ul de 15 secunde, ${mm(HOOK.start)}-${mm(HOOK.start + HOOK.length)}. Se aude acum.`);
+RADIO.forEach(([t, st, h]) => add("radio", { left: pct(t) }, `${st} la ${h}`,
+  `<b>Amprenta</b>: ${st} difuza piesa la ora ${h}. Proba de 10 secunde s-a potrivit la ${mm(t)} din piesă.`));
+FANS.forEach(([t, l, n]) => add("fans", { left: pct(t) }, `Fanii citează ${l}`,
+  `<b>Fan Pulse</b>: minutul ${l} apare în ${n === 1 ? "un comentariu" : n + " comentarii"}.`));
+
+const player = new Audio();
+let current = null;
+const play = (src, btn) => {
+  document.querySelectorAll(".sound").forEach(b => b.setAttribute("aria-pressed", "false"));
+  if (current === src && !player.paused) { player.pause(); current = null; return; }
+  player.src = current = src; player.play().catch(() => {});
+  btn && btn.setAttribute("aria-pressed", "true");
+};
+player.onended = () => { current = null; document.querySelectorAll(".sound").forEach(b => b.setAttribute("aria-pressed", "false")); };
+
+track.addEventListener("click", e => {
+  const m = e.target.closest(".mark"); if (!m) return;
+  track.querySelectorAll(".mark").forEach(x => x.classList.toggle("on", x === m));
+  out.innerHTML = m.dataset.text;
+  if (m === hook) play("media/hook.mp3"); else if (!player.paused) { player.pause(); current = null; }
+  M && Motion.animate(out, { opacity: [0, 1], y: [8, 0] }, { duration: .35, ease });
+  M && Motion.animate(m, { scale: [1.5, 1] }, { duration: .4, ease });
+});
+document.querySelectorAll(".layer").forEach(b => b.addEventListener("click", () => {
+  const on = b.getAttribute("aria-pressed") !== "true";
+  b.setAttribute("aria-pressed", String(on));
+  track.classList.toggle(`hide-${b.dataset.layer}`, !on);
+  if (on && M) Motion.animate(track.querySelectorAll(`.${b.dataset.layer}`), { opacity: [0, 1], y: [-10, 0] }, { duration: .4, delay: Motion.stagger(.04), ease });
+}));
+document.querySelectorAll(".sound").forEach(b => b.addEventListener("click", () => {
+  play(b.dataset.src, b);
+  M && Motion.animate(b, { scale: [.97, 1] }, { duration: .3, ease });
+}));
+
+// videoclipurile din pagina pornesc doar cand se vad
+const vio = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: .3 });
+document.querySelectorAll("video[data-inview]").forEach(v => vio.observe(v));
+
+// intrari: continutul e vizibil fara script; ascundem doar ce urmeaza sa intre, si doar cu Motion incarcat
+if (M) {
+  const { animate, stagger, inView } = Motion;
+  const count = el => {
+    const to = +el.dataset.count, suf = el.dataset.suffix || "";
+    animate(0, to, { duration: 1.1, ease, onUpdate: v => el.textContent = Math.round(v) + suf });
+  };
+  document.querySelectorAll("[data-rise]").forEach(el => {
+    el.style.opacity = 0;
+    inView(el, () => { animate(el, { opacity: [0, 1], y: [28, 0] }, { duration: .7, ease }); el.querySelectorAll("[data-count]").forEach(count); }, { amount: .2 });
+  });
+  document.querySelectorAll("[data-stagger]").forEach(el => {
+    const kids = [...el.children]; kids.forEach(k => k.style.opacity = 0);
+    inView(el, () => {
+      animate(kids, { opacity: [0, 1], y: [24, 0] }, { duration: .6, delay: stagger(.08), ease });
+      el.querySelectorAll("[data-count]").forEach(count);
+    }, { amount: .15 });
+  });
+  inView(".line", () => {
+    animate(hook, { scaleX: [0, 1] }, { duration: .9, delay: .3, ease });
+    animate(track.querySelectorAll(".radio, .fans"), { opacity: [0, 1], y: [-12, 0] }, { duration: .45, delay: stagger(.05, { startDelay: .5 }), ease });
+  }, { amount: .4 });
+  inView(".split", () => animate(".split i", { scaleX: [0, 1] }, { duration: 1.1, ease }), { amount: .6 });
+  animate(".hero-media video", { scale: [1.08, 1] }, { duration: 1.6, ease });
+}
+</script>
+</body>
+</html>

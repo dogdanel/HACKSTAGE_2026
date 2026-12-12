@@ -217,6 +217,9 @@ input::placeholder { color:var(--faint); }
     <div class="exp" role="group" aria-label="Raport pentru toate piesele"><span>Raport, toate piesele:</span>
       <select id="exp-p" aria-label="Perioada raportului"><option value="1">ultimele 24 h</option><option value="7" selected>ultimele 7 zile</option><option value="30">ultimele 30 de zile</option><option value="365">ultimul an</option></select>
       <a class="btn" id="exp-sum" download>Rezumat CSV</a><a class="btn quiet" id="exp-all" download>Difuzări CSV</a></div>
+    <div class="exp" id="fisa" role="group" aria-label="Fișa unei locații fizice" hidden><span>Fișa locației, aceeași perioadă:</span>
+      <select id="fisa-loc" aria-label="Locația"></select>
+      <a class="btn" id="fisa-html" target="_blank" rel="noopener">Fișa de tipărit</a><a class="btn quiet" id="fisa-csv" download>Fișa CSV</a></div>
   </div>
 </section>
 
@@ -330,7 +333,22 @@ const key = d => d.ts + "|" + d.station;
 const plural = (n, one, many) => n === 1 ? one : `${n} ${many}`;
 const cover = x => x.yt ? `https://i.ytimg.com/vi/${x.yt}/hqdefault.jpg` : `/fp/${x.id}.png`;
 const exportUrl = (a, b, kind, id) => `/api/export?from=${Math.floor(a)}&to=${Math.ceil(b)}&kind=${kind}` + (id ? `&id=${id}` : "");
-function setExport() { const b = Date.now() / 1000, a = b - $("exp-p").value * 86400; $("exp-sum").href = exportUrl(a, b, "rezumat"); $("exp-all").href = exportUrl(a, b, "difuzari"); }
+// locatiile fizice = telefoanele cu Amprenta Live, statii "<loc> · Live"
+function setLocs(stations) {
+  const sel = $("fisa-loc"), locs = stations.map(x => x.name).filter(n => n.endsWith(" · Live")).map(n => n.slice(0, -7)).sort();
+  if (sel.dataset.v !== locs.join("|")) {
+    const keep = sel.value; sel.dataset.v = locs.join("|");
+    sel.replaceChildren(...locs.map(l => Object.assign(document.createElement("option"), { value: l, textContent: l })));
+    if (locs.includes(keep)) sel.value = keep;
+  }
+  $("fisa").hidden = !locs.length; setFisa();
+}
+function setFisa() {
+  const l = $("fisa-loc").value; if (!l) return;
+  const b = Date.now() / 1000, a = b - $("exp-p").value * 86400, q = `/api/fisa?loc=${encodeURIComponent(l)}&from=${Math.floor(a)}&to=${Math.ceil(b)}`;
+  $("fisa-html").href = q; $("fisa-csv").href = q + "&format=csv";
+}
+function setExport() { setFisa(); const b = Date.now() / 1000, a = b - $("exp-p").value * 86400; $("exp-sum").href = exportUrl(a, b, "rezumat"); $("exp-all").href = exportUrl(a, b, "difuzari"); }
 let seen = null, songsById = {}, gridSig = "", filter = "all", lastState = null;
 
 // detalii despre videoclip (vizualizari, like-uri, data, durata), cerute o singura data pe piesa
@@ -464,6 +482,7 @@ function render(s) {
     : s.stations.length ? `Nicio piesă de-a noastră pe ${ok.length} posturi ascultate în ultimele 2 ore.` : "Aștept primele mostre de pe posturi.";
   $("k-plays").textContent = det.length;
   $("k-st").textContent = ok.length;
+  setLocs(s.stations);
   $("k-songs").textContent = s.songs.length;
   $("live").classList.toggle("on", ok.length > 0);
   $("live-t").textContent = ok.length ? `Ascult ${ok.length} posturi de radio și TV` : "Pornesc monitorul…";
@@ -483,7 +502,7 @@ async function tick() {
   catch { $("live").classList.remove("on"); $("live-t").textContent = "Serverul nu răspunde, reîncerc"; }
 }
 tick(); setInterval(tick, 3000);
-setExport(); $("exp-p").onchange = setExport; $("exp-sum").onclick = $("exp-all").onclick = setExport;
+setExport(); $("exp-p").onchange = setExport; $("exp-sum").onclick = $("exp-all").onclick = setExport; $("fisa-loc").onchange = setFisa; $("fisa-html").onclick = $("fisa-csv").onclick = setFisa;
 
 $("filters").addEventListener("click", e => {
   const b = e.target.closest("button[data-f]"); if (!b) return;

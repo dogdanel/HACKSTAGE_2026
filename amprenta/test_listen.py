@@ -1,6 +1,6 @@
 """Test: telefonul trimite 12 s de WAV la /api/listen; serverul recunoaste piesa, o scrie ca '<loc> · Live'
 cu punct pe harta, refuza cheia gresita si nu numara de doua ori aceeasi difuzare. Uz: python test_listen.py"""
-import json, os, subprocess, tempfile, threading, urllib.request
+import json, os, subprocess, tempfile, threading, time, urllib.request
 from http.server import ThreadingHTTPServer
 import fp, monitor
 from test_fp import song
@@ -37,5 +37,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=d=12:a=0.05", "-ar", "44100", clip], check=True)
     r = post("abc123")
     assert r["ok"] and r["song"] is None, r
+    # fisa locatiei: piesa recunoscuta in sala, o singura difuzare (a doua mostra e aceeasi difuzare)
+    now = time.time()
+    page = urllib.request.urlopen(url + f"/api/fisa?loc=Romexpo&from={int(now - 3600)}&to={int(now + 60)}").read().decode()
+    assert "Fișa locației: Romexpo" in page and "<td>Test</td><td>A</td>" in page and "<td class=n>1</td>" in page, page[:400]
+    csv_ = urllib.request.urlopen(url + f"/api/fisa?loc=Romexpo&from={int(now - 3600)}&to={int(now + 60)}&format=csv").read().decode("utf-8-sig")
+    assert "Test;A;;" in csv_, csv_
+    assert "<script" not in monitor.location_sheet("<script>", now - 60, now)   # numele locului se scapa in HTML
     srv.shutdown()
     print("ok")
