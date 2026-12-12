@@ -1,4 +1,5 @@
 """Self-check pe date sintetice: python test_studio.py. Piesă de 60s la 120 BPM cu "refren" tare între 30-45s."""
+import json
 import subprocess
 import sys
 import tempfile
@@ -95,13 +96,23 @@ def main():
         run.main(inp, out)  # fără postari.txt -> sare peste LLM
 
         res = out / "piesa"
-        for name in ["hook.wav", "hook_sped_up.wav", "hook_slowed_reverb.wav", "canvas.mp4", "ugc.mp4", "slide_1.jpg"]:
+        info = json.loads((res / "hook.json").read_text())
+        starts = sorted(h["start"] for h in info["momente"])
+        assert len(starts) == 3 and all(b - a >= 14 for a, b in zip(starts, starts[1:])), starts  # fără suprapunere
+        for name in ["hook.wav", "hook_sped_up.wav", "hook_slowed_reverb.wav", "canvas.mp4", "ugc.mp4", "slide_1.jpg",
+                     "hook_2.wav", "ugc_2.mp4", "hook_3.wav", "ugc_3.mp4"]:
             assert (res / name).exists(), name
         assert abs(sf.info(res / "hook_sped_up.wav").duration - 15 / 1.13) < 0.1
         assert np.abs(sf.read(res / "hook_slowed_reverb.wav")[0]).max() <= 0.9
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "canvas.mp4"))[1] - 8) < 0.1
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "ugc.mp4"))[1] - 15) < 0.2
-        for name in ["canvas.mp4", "ugc.mp4"]:
+        for name, audio in [("ugc_slowed_reverb.mp4", "hook_slowed_reverb.wav"), ("ugc_sped_up.mp4", "hook_sped_up.wav")]:
+            dur = imageio_ffmpeg.count_frames_and_secs(str(res / name))[1]
+            assert abs(dur - sf.info(res / audio).duration) < 0.2, (name, dur)
+        frames = list(imageio_ffmpeg.read_frames(str(res / "ugc_slowed_reverb.mp4")))
+        assert np.frombuffer(frames[-1], np.uint8).mean() < 15, "fade-ul pe coada de reverb lipsește"
+        assert np.frombuffer(frames[len(frames) // 3], np.uint8).mean() > 40  # dar clipul în sine nu e negru
+        for name in ["canvas.mp4", "ugc.mp4", "ugc_slowed_reverb.mp4", "ugc_sped_up.mp4"]:
             frames = imageio_ffmpeg.read_frames(str(res / name))
             meta = next(frames)
             assert meta["size"] == (1080, 1920), meta["size"]
