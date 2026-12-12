@@ -162,7 +162,9 @@ def fingerprint_png(S, p, path, seconds=20):
 
 def youtube_audio(url, tmp):
     # fara -x: ffmpeg citeste direct webm/m4a; node rezolva provocarile JS ale YouTube
-    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--js-runtimes", "node",
+    # --no-playlist: un link "&list=RD..." (Mix) ar descarca altfel tot playlist-ul, la nesfarsit
+    # --newline: progresul pe linii separate, ca sa apara live in jurnalul din pagina
+    subprocess.run([sys.executable, "-m", "yt_dlp", "--newline", "--no-playlist", "--no-warnings", "--js-runtimes", "node",
                     "-f", "bestaudio", "-o", os.path.join(tmp, "a.%(ext)s"), url], check=True)
     return glob.glob(os.path.join(tmp, "a.*"))[0]
 
@@ -170,10 +172,13 @@ def youtube_audio(url, tmp):
 def add(src, artist, title):
     c = db()
     with tempfile.TemporaryDirectory() as tmp:   # audio-ul descarcat nu ramane pe disc, doar amprenta
+        print("etapa: descarc", flush=True)  # monitor.py citeste etapele pentru bara de incarcare din pagina
         path = youtube_audio(src, tmp) if src.startswith("http") else src
+        print("etapa: decodez", flush=True)
         y = decode(path)
     if y.size < SR * 5:
         sys.exit(f"audio prea scurt sau nedecodabil: {src}")
+    print("etapa: amprentez", flush=True)
     hs, S, p = fingerprint(y)
     sid = c.execute("INSERT INTO songs(artist,title,source,seconds,n_hashes) VALUES(?,?,?,?,?)",
                     (artist, title, src, y.size / SR, len(hs))).lastrowid

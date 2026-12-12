@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "fanpulse", "runtimeExecutable": "python", "runtimeArgs": ["server.py"], "port": 8000 },
+    { "name": "amprenta", "runtimeExecutable": "python", "runtimeArgs": ["amprenta/monitor.py", "--limit", "5", "--no-tv", "--port", "8041"], "port": 8041 }
+  ]
+}

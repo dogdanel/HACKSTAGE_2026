@@ -36,3 +36,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:  # sqlite tin
     r2 = fp.match(fp.fingerprint(fp.decode(q.replace(".mp3", "c.wav"), 10))[0], idx)
     assert not r2 or r2["song_id"] is None, r2
     print("OK", r, r2)
+
+# artist si titlu din metadatele YouTube (pentru "Adauga piesa")
+from monitor import guess_artist_title as g
+assert g({"track": "Ruleta", "artist": "INNA", "title": "x"}) == ("INNA", "Ruleta")
+assert g({"title": "Tzanca Uraganu - Bun venit in lumea mea [video oficial] 2026"}) == ("Tzanca Uraganu", "Bun venit in lumea mea 2026")
+assert g({"title": "Atâtea inimi (Official Video)", "uploader": "Holy Molly - Topic"}) == ("Holy Molly", "Atâtea inimi")
+print("OK artist/titlu")

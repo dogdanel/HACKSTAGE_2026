@@ -6,5 +6,5 @@ pillow
 imageio-ffmpeg
 anthropic>=2.20
 pydantic
-yt-dlp[default]
+yt-dlp[default]>=2026.12.6  # versiunile mai vechi primesc 403 de la YouTube
 opencv-python-headless
