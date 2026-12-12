@@ -11,6 +11,20 @@ from canvas import FFMPEG, ffmpeg
 MEDIA = (".mp3", ".wav", ".m4a", ".flac", ".ogg", ".mp4", ".mov", ".m4v", ".webm")
 
 
+def progress(d, last={}):
+    """Câte o linie la fiecare 5%: fără ea, descărcarea e tăcută minute întregi (quiet + noprogress)."""
+    if d["status"] != "downloading":
+        return
+    total = d.get("total_bytes") or d.get("total_bytes_estimate")
+    pct = int(100 * d.get("downloaded_bytes", 0) / total) if total else 0
+    kind = "audio" if d.get("info_dict", {}).get("vcodec") in (None, "none") else "video"
+    if last.get(kind, -5) + 5 <= pct or (pct >= 100 > last.get(kind, 0)):
+        last[kind] = pct
+        speed, eta = d.get("speed"), d.get("eta")
+        print(f"descarc {kind}: {pct}% din {total / 2**20:.1f} MiB"
+              + (f" · {speed / 2**20:.2f} MiB/s" if speed else "") + (f" · rămas {eta // 60}:{eta % 60:02d}" if eta else ""), flush=True)
+
+
 def download(url, folder):
     folder = Path(folder)
     # Piesa veche nu se șterge: se mută în input/vechi/, pe care run.py nu-l citește.
@@ -28,6 +42,7 @@ def download(url, folder):
         "noplaylist": True,
         "quiet": True,
         "noprogress": True,
+        "progress_hooks": [progress],
         "concurrent_fragment_downloads": 4,  # descarcă bucățile clipului în paralel
         # YouTube mai taie conexiunea pe clipuri mari: reîncearcă și continuă din fișierul .part.
         "retries": 10,
