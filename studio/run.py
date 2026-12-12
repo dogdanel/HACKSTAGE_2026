@@ -11,13 +11,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from canvas import make_canvas, video_duration
+from canvas import detect_bars, find_face_x, make_canvas, video_duration
 from download import download
 from captions import to_markdown, write_captions
 from carousel import make_carousel
 from hook import cut_hook
 from ugc import make_ugc
-from variants import make_variants
+from variants import make_variants, normalize
 
 HERE = Path(__file__).parent
 KINDS = {
@@ -63,12 +63,18 @@ def main(inp, out_root, start=None):
 
     hook = cut_hook(f["audio"], out / "hook.wav", start=start)
     print(f"hook: {hook}")
+    normalize(out / "hook.wav")
     make_variants(out / "hook.wav", out)
     # Dacă video-ul e clipul oficial (aceeași durată ca piesa) pornim din hook; altfel de la început.
     if f["video"]:
         vstart = hook["start"] if video_duration(f["video"]) >= hook["start"] + hook["length"] else 0.0
-        make_canvas(f["video"], out / "canvas.mp4", vstart)
-        make_ugc(f["video"], out / "hook.wav", f["lyrics"], out / "ugc.mp4", hook["start"], vstart)
+        bars = detect_bars(f["video"], vstart)
+        if bars:
+            print(f"bare (negre/albe) scoase: păstrez crop={bars}")
+        face_x = find_face_x(f["video"], vstart, hook["length"], bars)
+        print(f"încadrare: {'pe fața artistului (x=' + format(face_x, '.2f') + ')' if face_x is not None else 'centru (nicio față clară)'}")
+        make_canvas(f["video"], out / "canvas.mp4", vstart, bars, face_x)
+        make_ugc(f["video"], out / "hook.wav", f["lyrics"], out / "ugc.mp4", hook["start"], vstart, bars, face_x)
     if f["cover"] and f["lyrics"]:
         make_carousel(f["cover"], f["lyrics"], out)
     (out / "hook.json").write_text(json.dumps(hook))

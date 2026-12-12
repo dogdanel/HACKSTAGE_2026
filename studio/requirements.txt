@@ -7,3 +7,4 @@ imageio-ffmpeg
 anthropic>=2.20
 pydantic
 yt-dlp[default]
+opencv-python-headless
