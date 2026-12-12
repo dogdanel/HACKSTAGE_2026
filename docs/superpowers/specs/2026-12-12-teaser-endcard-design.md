@@ -64,6 +64,12 @@ API pentru site:
 ```
 Două tipuri: `box` (placa) și `text` (cu `bg` opțional = sticker). Coordonate în pixelii finali 1080×1920; rotația în grade în jurul centrului.
 
+### Ce intră acum și ce rămâne pentru integrare
+Acum, pe `bogdan-HOOK_DETECTOR`: `studio/teaser.py`, apelul din `run.py` (+ `--data`), editorul `studio/editor/` cu pagina demo, testele. **Integrarea în site (`robi-branch`, `amprenta/`) o face altcineva**, după notele din `studio/editor/README.md`:
+- site-ul primește azi doar link YouTube, fără poză: trebuie adăugat upload de MP3 și de poză (sau thumbnail-ul YouTube ca rezervă), altfel teaser-ul nu se generează;
+- un endpoint care primește PNG-ul (și JSON-ul) și rulează `export_teaser`;
+- butonul „Editează finalul” care montează editorul cu `endcard_bg.jpg` + `endcard.json` din folderul piesei.
+
 ### Fluxul în aplicație
 Artistul încarcă MP3 (+ coperta) → Studio face hook-ul și `teaser_base.mp4` → editorul se deschide cu `endcard_bg.jpg` + `endcard.json` → artistul editează → „Exportă” trimite PNG-ul (și JSON-ul, pentru reeditare) la server → serverul rulează `export_teaser` → `teaser.mp4`.
 
