@@ -13,9 +13,8 @@ import unicodedata
 from planner import _day
 
 # (cheie în vault, etichetă buton); ordinea = ordinea butoanelor pe pagină
-LISTEN = [("spotify", "Spotify"), ("apple_music", "Apple Music"), ("youtube_music", "YouTube Music"),
-          ("deezer", "Deezer"), ("tidal", "Tidal"), ("amazon_music", "Amazon Music")]
-PRESAVE = [("presave_spotify", "Pre-Save pe Spotify"), ("presave_apple", "Pre-Add pe Apple Music")]
+LISTEN = [("spotify", "Spotify"), ("apple_music", "Apple Music")]
+PRESAVE = [("presave_spotify", "Pre-Save pe Spotify")]
 PIXELS = ("meta_pixel", "tiktok_pixel", "google_analytics")
 
 

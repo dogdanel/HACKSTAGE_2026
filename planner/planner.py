@@ -110,7 +110,7 @@ def _cover(x):
 
 
 def _url(*hosts):
-    """Link https; cu hosts, doar de pe acele domenii (sau subdomenii, ex. music.amazon.de)."""
+    """Link https; cu hosts, doar de pe acele domenii (sau subdomenii)."""
     def v(x):
         m = re.fullmatch(r"https://([^/\s?#]+)(?:[/?#]\S*)?", str(x).strip())
         host = m and m.group(1).lower()
@@ -155,13 +155,8 @@ FIELDS = [
     ("cover_url", "Smart link", False, _url()),
     ("preview_url", "Smart link", False, _url()),  # 15-30s încărcate de artist, pentru pagina de pre-save
     ("presave_spotify", "Smart link", False, _url()),  # link-ul de pre-save de la distribuitor
-    ("presave_apple", "Smart link", False, _url("music.apple.com")),
     ("spotify", "Smart link", False, _url("open.spotify.com")),
     ("apple_music", "Smart link", False, _url("music.apple.com")),
-    ("youtube_music", "Smart link", False, _url("music.youtube.com")),
-    ("deezer", "Smart link", False, _url("deezer.com", "deezer.page.link")),
-    ("tidal", "Smart link", False, _url("tidal.com")),
-    ("amazon_music", "Smart link", False, _url("music.amazon.com", "music.amazon.de", "music.amazon.co.uk")),
     ("meta_pixel", "Smart link", False, _pattern(r"\d{15,16}", "Meta Pixel ID")),
     ("tiktok_pixel", "Smart link", False, _pattern(r"[A-Z0-9]{20}", "TikTok Pixel ID")),
     ("google_analytics", "Smart link", False, _pattern(r"G-[A-Z0-9]{6,12}", "Google Analytics ID (G-...)")),
