@@ -40,3 +40,5 @@ Calendar pentru cereri de booking
 
 Găsește producători, videografi sau creatori care să folosească piesa
 Campanii plătite cu creatori pentru sound
+
+Autentificare (auth/): artistul își conectează TikTok, Spotify și YouTube Music prin OAuth. Detalii în auth/README.md.
