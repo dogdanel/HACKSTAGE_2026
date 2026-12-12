@@ -257,7 +257,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const move = (el, kf, opt) => !calm && window.Motion && el && Motion.animate(el, kf, { duration: .45, ease: [.16, 1, .3, 1], ...opt });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hhmm = ts => new Date(ts * 1000).toLocaleTimeString("ro-RO", {hour:"2-digit", minute:"2-digit"});
-const mss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const mss = s => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };  // mostra poate incepe inaintea piesei (offset negativ)
 const nm = s => String(s).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").replace(/\(\s*\)/g, "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s{2,}/g, " ").trim();
 const key = d => d.ts + "|" + d.station;
 const plural = (n, one, many) => n === 1 ? one : `${n} ${many}`;
