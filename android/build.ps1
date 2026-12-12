@@ -11,7 +11,8 @@ $out = "$here\build"
 Remove-Item -Recurse -Force "$out\classes", "$out\*.apk", "$out\classes.dex" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$out\classes" | Out-Null
 
-function Invoke-Tool { & $args[0] @($args | Select-Object -Skip 1); if ($LASTEXITCODE) { throw "esuat: $($args[0])" } }
+# ForEach-Object desface listele (ex. mai multe fisiere .java) in argumente separate
+function Invoke-Tool { & $args[0] @($args | Select-Object -Skip 1 | ForEach-Object { $_ }); if ($LASTEXITCODE) { throw "esuat: $($args[0])" } }
 
 # versionCode creste la fiecare build (minute de la 1970), ca telefonul sa stie ca e o versiune noua
 $code = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() / 60)

@@ -15,6 +15,16 @@ Telefonul de la stand (la noi: Romexpo) ascultă 12 s la fiecare 30 s cu microfo
    - prin cablu, cu depanarea USB pornită: `powershell -File android/build.ps1 -Install`.
 4. În aplicație: adresa laptopului (`http://<IP>:8040`), locul (`Romexpo`), cheia, apoi **Pornește**. Ecranul rămâne aprins cât ascultă; telefonul ține la priză.
 
+## Pornire automată după restart
+
+Dacă ascultarea era pornită, după restartul telefonului aplicația se deschide singură (peste ecranul de blocare) și reia ascultarea. Android și MIUI cer, o singură dată, din setările telefonului:
+- **Afișare peste alte aplicații** pentru Amprenta Live (fără ea, Android 10+ nu lasă aplicația să-și deschidă fereastra la pornire);
+- pe Xiaomi (MIUI): **Pornire automată** activată pentru aplicație și „Fără restricții” la economisirea bateriei.
+
+Prin cablu, legătura `adb reverse` se pierde la restart; `monitor.py` o reface singur la fiecare 30 s.
+
+Microfonul merge doar cu aplicația pe ecran: pe Android 9+ o aplicație din fundal primește liniște în loc de sunet.
+
 ## Actualizare automată
 
 După fiecare `build.ps1`, laptopul servește noua versiune la `/app/version` și `/app/amprenta-live.apk`. Aplicația verifică la pornire și apoi la fiecare ~5 minute; când găsește o versiune nouă o descarcă și deschide instalarea. Android cere ca cineva să apese o dată **Instalează** (o aplicație obișnuită nu se poate instala singură). După instalare, ascultarea pornește din nou singură.

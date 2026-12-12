@@ -148,7 +148,7 @@ def state():
 
 
 _LOC = None
-MON, TOKEN = None, ""
+MON, TOKEN, PORT = None, "", 8040
 APP_DIR = os.path.join(fp.HERE, "..", "android", "build")
 
 
@@ -350,6 +350,17 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+def adb_reverse():
+    """Telefonul legat prin cablu ajunge la laptop pe http://127.0.0.1:<port>. Restartul telefonului sau scoaterea
+    cablului sterg legatura, asa ca o refac la 30 s (fara efect daca nu e adb sau telefon)."""
+    while True:
+        try:
+            subprocess.run(["adb", "reverse", f"tcp:{PORT}", f"tcp:{PORT}"], capture_output=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        time.sleep(30)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0, help="0 = toate posturile")
@@ -359,7 +370,8 @@ def main():
     ap.add_argument("--port", type=int, default=8040)
     ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 ca telefonul din aceeasi retea sa poata trimite mostre")
     args = ap.parse_args()
-    global MON, TOKEN
+    global MON, TOKEN, PORT
+    PORT = args.port
     # cheia pe care o introduci in aplicatia de telefon; fixa daca e setata AMPRENTA_TOKEN, altfel noua la fiecare pornire
     TOKEN = os.environ.get("AMPRENTA_TOKEN") or secrets.token_hex(3)
     m = MON = Monitor(parallel=args.parallel)
@@ -372,6 +384,7 @@ def main():
     for st in tv:
         threading.Thread(target=m.listen_tv, args=(st,), daemon=True).start()
     print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, 10 s la fiecare 30 s, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
+    threading.Thread(target=adb_reverse, daemon=True).start()
     print(f"Telefon: adresa http://<IP-ul laptopului>:{args.port}, cheia {TOKEN}" + ("" if args.host != "127.0.0.1" else " (porneste cu --host 0.0.0.0 ca sa fie vizibil in retea)"))
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 

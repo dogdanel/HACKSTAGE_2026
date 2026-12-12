@@ -65,6 +65,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // dupa restart aplicatia porneste singura: apare peste ecranul de blocare si aprinde ecranul
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         prefs = getSharedPreferences("amprenta", MODE_PRIVATE);
 
         LinearLayout col = new LinearLayout(this);
@@ -77,7 +80,7 @@ public class MainActivity extends Activity {
         col.addView(title);
         col.addView(text("Ascult " + LISTEN_S + " s la fiecare " + EVERY_MS / 1000 + " s și trimit la panou.", 14, Color.LTGRAY));
 
-        server = field(col, "Adresa laptopului", prefs.getString("server", "http://192.168.1.10:8040"), InputType.TYPE_TEXT_VARIATION_URI);
+        server = field(col, "Adresa laptopului (prin cablu: http://127.0.0.1:8040)", prefs.getString("server", "http://127.0.0.1:8040"), InputType.TYPE_TEXT_VARIATION_URI);
         place = field(col, "Locul", prefs.getString("place", "Romexpo"), InputType.TYPE_CLASS_TEXT);
         token = field(col, "Cheia (afișată de monitor.py la pornire)", prefs.getString("token", ""), InputType.TYPE_CLASS_TEXT);
 
