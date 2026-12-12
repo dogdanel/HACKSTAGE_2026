@@ -86,13 +86,15 @@ def find_hook(y, sr, length=HOOK_SEC, start=None):
     return pick_start(a, length, start=start), a["tempo"], a["beats"]
 
 
-def cut_hooks(src, dsts, length=HOOK_SEC, start=None):
+def cut_hooks(src, dsts, length=HOOK_SEC, start=None, weights=None):
     """Scrie len(dsts) momente din piesă, fără suprapunere: dsts[0] = hook-ul principal, restul = alte momente bune.
+    weights = (energie, lovituri, repetare), ex. din genuri.json; implicit W_*.
     Returnează [{start, length, tempo}] în aceeași ordine (pot fi mai puține dacă piesa e scurtă)."""
+    w_repeat = (weights or (W_ENERGY, W_ONSET, W_REPEAT))[2]
     y, sr = librosa.load(src, sr=None, mono=False)
-    a = analyze(librosa.to_mono(y), sr, with_repeat=W_REPEAT > 0 and (start is None or len(dsts) > 1))
+    a = analyze(librosa.to_mono(y), sr, with_repeat=w_repeat > 0 and (start is None or len(dsts) > 1))
     out = []
-    for dst, t in zip(dsts, pick_starts(a, length, len(dsts), start=start)):
+    for dst, t in zip(dsts, pick_starts(a, length, len(dsts), weights, start)):
         i, j = int(t * sr), int((t + length) * sr)
         clip = y[..., i:j].copy()
         fade = int(0.03 * sr)  # 30 ms ca să nu pocnească la tăietură

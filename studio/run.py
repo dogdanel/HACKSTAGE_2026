@@ -47,7 +47,7 @@ def find_inputs(folder):
     return found
 
 
-def main(inp, out_root, start=None, momente=3, variante=True, data=None):
+def main(inp, out_root, start=None, momente=3, variante=True, data=None, greutati=None):
     t0 = time.time()
     f = find_inputs(inp)
     out = out_root / f["audio"].stem
@@ -65,7 +65,7 @@ def main(inp, out_root, start=None, momente=3, variante=True, data=None):
 
     # Momentul 1 = hook-ul principal (cu variante); 2..n = alte bucăți bune din piesă, doar cu clip UGC normal.
     hooks = cut_hooks(f["audio"], [out / "hook.wav"] + [out / f"hook_{k}.wav" for k in range(2, momente + 1)],
-                      start=start)
+                      start=start, weights=greutati)
     hook = hooks[0]
     print("hook: " + str(hook) + "".join(f"\nmoment {k}: {h['start']}s" for k, h in enumerate(hooks[1:], 2)))
     for k in range(1, len(hooks) + 1):
@@ -119,6 +119,17 @@ def seconds(text):
     return int(m or 0) * 60 + float(s)
 
 
+def weights(text):
+    """'0.4,0.2,0.4' (energie, lovituri, repetare) sau un gen din genuri.json, ex. 'manele' -> (0.4, 0.2, 0.4)"""
+    genuri = json.loads((HERE / "genuri.json").read_text(encoding="utf-8"))
+    if text in genuri:
+        return tuple(genuri[text][k] for k in ("energie", "lovituri", "repetare"))
+    w = tuple(float(x) for x in text.split(","))
+    if len(w) != 3 or min(w) < 0 or max(w) > 1 or sum(w) <= 0:
+        raise argparse.ArgumentTypeError(f"vreau 3 numere între 0 și 1, nu toate 0, sau un gen: {', '.join(genuri)}")
+    return w
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Generează pachetul de conținut din input/.")
     ap.add_argument("url", nargs="?", help="link YouTube (opțional); altfel folosește ce e deja în input/")
@@ -126,6 +137,8 @@ if __name__ == "__main__":
     ap.add_argument("--momente", type=int, default=3, help="câte bucăți din piesă primesc clip UGC (implicit 3)")
     ap.add_argument("--data", help="data lansării pe sticker-ul din teaser, ex. 05.03")
     ap.add_argument("--fara-variante", action="store_true", help="fără variantele slowed + reverb și sped up")
+    ap.add_argument("--greutati", type=weights, help="ce contează la alegerea hook-ului: 'energie,lovituri,repetare' "
+                                                      "(ex. 0.4,0.2,0.4) sau un gen din genuri.json (manele, trap, rap)")
     ap.add_argument("--input", type=Path, default=HERE / "input")
     ap.add_argument("--output", type=Path, default=HERE / "output")
     a = ap.parse_args()
@@ -135,4 +148,4 @@ if __name__ == "__main__":
         except Exception as e:  # yt_dlp.DownloadError și erorile de rețea
             sys.exit(f"\n! Descărcarea a eșuat: {str(e).splitlines()[-1][:200]}\n"
                      "  Rulează din nou aceeași comandă: continuă de unde a rămas.")
-    main(a.input, a.output, a.start, max(1, a.momente), not a.fara_variante, a.data)
+    main(a.input, a.output, a.start, max(1, a.momente), not a.fara_variante, a.data, a.greutati)

@@ -67,6 +67,17 @@ def main():
         assert abs(info["start"] - 30) < 1.0, info
         assert min(info["start"] % 2.0, 2.0 - info["start"] % 2.0) < 0.1, f"nu e pe prima bătaie: {info}"
 
+        # greutățile: fiecare gen din genuri.json se citește, iar valorile proaste sunt refuzate
+        for gen in json.loads((Path(run.__file__).parent / "genuri.json").read_text(encoding="utf-8")):
+            assert len(run.weights(gen)) == 3 and sum(run.weights(gen)) > 0, gen
+        assert run.weights("0.4,0.2,0.4") == (0.4, 0.2, 0.4)
+        for bad in ["0,0,0", "1,2", "2,0,0", "-1,1,1", "jazz"]:
+            try:
+                run.weights(bad)
+                raise AssertionError(f"ar fi trebuit refuzat: {bad}")
+            except (run.argparse.ArgumentTypeError, ValueError):
+                pass
+
         check_tracking()
         assert "refren x" in best_lines(["a", "refren x", "b", "refren x", "c"], 2)
 
