@@ -9,7 +9,7 @@ import numpy as np
 import soundfile as sf
 from PIL import Image
 
-from canvas import FFMPEG
+from canvas import FFMPEG, detect_bars, find_face_x, make_canvas
 from carousel import best_lines
 from hook import cut_hook
 import run
@@ -46,8 +46,18 @@ def main():
 
         assert "refren x" in best_lines(["a", "refren x", "b", "refren x", "c"], 2)
 
+        clean = Path(tmp, "clean.mp4")
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30",
-                        "-t", "20", str(inp / "clip.mp4")], check=True)
+                        "-t", "12", str(clean)], check=True)
+        assert detect_bars(clean) is None
+        assert find_face_x(clean, 0, 10) is None  # testsrc nu are fețe
+        for fx in (0.0, 1.0):  # crop-ul pe față se lipește de margine fără să iasă din cadru
+            make_canvas(clean, Path(tmp, f"face{fx}.mp4"), 0, None, fx)
+        # Clip "cinematic": imagine 1280x544 cu bare negre arse sus/jos (88 px).
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "testsrc=size=1280x544:rate=30,pad=1280:720:0:88:black", "-t", "20", str(inp / "clip.mp4")],
+                       check=True)
+        assert detect_bars(inp / "clip.mp4") == "1280:544:0:88", detect_bars(inp / "clip.mp4")
         Image.new("RGB", (800, 800), "tomato").save(inp / "coperta.jpg")
         (inp / "versuri.lrc").write_text("[00:10.00]vers din strofă\n[00:30.00]asta e refrenul\n"
                                          "[00:34.00]îl cânți și tu\n[00:38.00]asta e refrenul\n[00:42.00]final\n")
@@ -60,8 +70,13 @@ def main():
         assert np.abs(sf.read(res / "hook_slowed_reverb.wav")[0]).max() <= 0.9
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "canvas.mp4"))[1] - 8) < 0.1
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "ugc.mp4"))[1] - 15) < 0.2
-        meta = next(imageio_ffmpeg.read_frames(str(res / "canvas.mp4")))
-        assert meta["size"] == (1080, 1920), meta["size"]
+        for name in ["canvas.mp4", "ugc.mp4"]:
+            frames = imageio_ffmpeg.read_frames(str(res / name))
+            meta = next(frames)
+            assert meta["size"] == (1080, 1920), meta["size"]
+            img = np.frombuffer(next(frames), np.uint8).reshape(1920, 1080, 3)
+            frames.close()
+            assert img[:40].mean() > 20 and img[-40:].mean() > 20, f"{name}: bare negre sus/jos"
     print("OK")
 
 

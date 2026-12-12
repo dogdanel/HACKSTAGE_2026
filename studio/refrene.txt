@@ -1,0 +1,7 @@
+# Unde începe refrenul, ca să calibrezi detectorul: python calibrate.py
+# Format: bucată din numele fișierului (din input/ sau input/vechi/) | m:ss
+# Scoate # din față și pune minutele reale după ce asculți piesa.
+# Filipineza | 0:00
+# Viata exclusivista | 0:00
+# Bun venit | 0:00
+# Misca-te ca o felina | 0:00
