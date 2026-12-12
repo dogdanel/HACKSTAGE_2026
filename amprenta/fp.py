@@ -16,6 +16,7 @@ NBR_T, NBR_F = 15, 25                      # vecinatatea pentru maxim local (cad
 PEAKS_PER_SEC, FAN, DT_MAX = 25, 6, 63
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "data", "amprente.db")
+REAL_DB = DB   # doar baza reala importa amprentele din repo (testele isi muta DB-ul)
 FPDIR = os.path.join(HERE, "static", "fp")        # imaginile amprentelor, servite de dashboard
 FRAME_S = HOP / SR
 
@@ -113,7 +114,7 @@ def db(path=None):
       CREATE INDEX IF NOT EXISTS ix_det ON detections(station, song_id, ts);
       CREATE TABLE IF NOT EXISTS station_status(station TEXT PRIMARY KEY, url TEXT, ts REAL, ok INT, note TEXT);
     """)
-    if path == DB and not c.execute("SELECT 1 FROM songs LIMIT 1").fetchone() and os.path.exists(SHARED + ".npz"):
+    if path == REAL_DB and not c.execute("SELECT 1 FROM songs LIMIT 1").fetchone() and os.path.exists(SHARED + ".npz"):
         import_shared(c)   # baza noua (alt laptop din echipa): ia amprentele urcate in repo
     return c
 
