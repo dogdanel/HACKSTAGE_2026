@@ -2,8 +2,8 @@
 Porneste si dashboard-ul pe http://localhost:8040.
 
 Uz:
-  python monitor.py                  # primele 60 de posturi RO dupa popularitate
-  python monitor.py --limit 0        # toate posturile din lista (vezi README: costa banda si CPU)
+  python monitor.py                  # toate posturile RO, maximum 150 de capturi simultane
+  python monitor.py --limit 60       # doar primele 60 dupa popularitate
   python monitor.py --refresh        # reia lista de posturi de pe radio-browser.info
 """
 from collections import Counter
@@ -32,8 +32,10 @@ def stations(refresh=False, limit=60):
 
 
 class Monitor:
-    def __init__(self, window=10, every=30):
+    def __init__(self, window=10, every=30, parallel=150):
         self.window, self.every = window, every
+        # cate capturi ffmpeg ruleaza odata; peste ~150 laptopul si reteaua incep sa piarda conexiuni
+        self.slots = threading.Semaphore(parallel)
         self.c = fp.db()
         self.lock = threading.Lock()
         self.idx = fp.load_index(self.c)
@@ -60,7 +62,8 @@ class Monitor:
         while True:
             t0 = time.time()
             try:
-                y = fp.decode(st["url"], self.window, timeout=self.window + 15)
+                with self.slots:   # conectarea la un stream dureaza pana la ~30 s, de aici marja
+                    y = fp.decode(st["url"], self.window, timeout=self.window + 35)
                 if y.size < fp.SR * self.window * 0.8:
                     raise RuntimeError(f"doar {y.size / fp.SR:.1f} s audio")
                 hs, _, _ = fp.fingerprint(y)
@@ -192,17 +195,18 @@ class Handler(SimpleHTTPRequestHandler):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=int, default=60)
+    ap.add_argument("--limit", type=int, default=0, help="0 = toate posturile")
+    ap.add_argument("--parallel", type=int, default=150, help="capturi simultane")
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--port", type=int, default=8040)
     args = ap.parse_args()
-    m = Monitor()
+    m = Monitor(parallel=args.parallel)
     sts = stations(args.refresh, args.limit)
     if not m.idx:
         print("Atentie: baza de amprente e goala, ruleaza intai fp.py add ...")
     for st in sts:
         threading.Thread(target=m.listen, args=(st,), daemon=True).start()
-    print(f"{len(sts)} posturi monitorizate, 10 s la fiecare 30 s. Dashboard: http://localhost:{args.port}")
+    print(f"{len(sts)} posturi monitorizate, 10 s la fiecare 30 s, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
     ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
 
 

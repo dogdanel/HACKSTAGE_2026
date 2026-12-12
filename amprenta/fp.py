@@ -29,8 +29,15 @@ def decode(src, seconds=None, timeout=60):
     if seconds:
         cmd += ["-t", str(seconds)]
     cmd += ["-ac", "1", "-ar", str(SR), "-f", "s16le", "-"]
-    raw = subprocess.run(cmd, capture_output=True, timeout=timeout).stdout
-    return np.frombuffer(raw, "<i2").astype(np.float32) / 32768.0
+    r = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    if not r.stdout:
+        err = (r.stderr.decode("utf-8", "replace").strip().splitlines() or ["fara audio"])[-1]
+        # serverele Shoutcast v1 dau pagina HTML pe "/"; stream-ul e pe "/;"
+        if src.startswith("http") and src.endswith("/") and "Invalid data" in err:
+            return decode(src + ";", seconds, timeout)
+        raise RuntimeError(err.replace("Error opening input files: ", "")
+                           .replace("Error number -138 occurred", "serverul nu raspunde (timeout)")[:120])
+    return np.frombuffer(r.stdout, "<i2").astype(np.float32) / 32768.0
 
 
 def spectrogram(y):
