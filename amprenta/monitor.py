@@ -259,10 +259,11 @@ def delete_song(sid):
     return True
 
 
-def add_song(url, artist, title):
+def add_song(url, artist, title, source=None):
     key = str(time.time())
     JOBS[key] = {"title": title, "artist": artist, "status": "se descarca si se amprenteaza", "step": "", "since": time.time(), "log": []}
-    p = subprocess.Popen([sys.executable, "-u", os.path.join(fp.HERE, "fp.py"), "add", url, "--artist", artist, "--title", title],
+    p = subprocess.Popen([sys.executable, "-u", os.path.join(fp.HERE, "fp.py"), "add", url, "--artist", artist, "--title", title]
+                         + (["--source", source] if source else []),
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     out = []
     pause(key, True)
@@ -573,6 +574,35 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=os.path.join(fp.HERE, "static"), **k)
 
+    def trusted(self):
+        """Laptopul (127.0.0.1) sau, pe server (Railway), cine stie parola AMPRENTA_ADMIN (HTTP Basic, orice utilizator)."""
+        if self.client_address[0] == "127.0.0.1" and not os.environ.get("AMPRENTA_ADMIN"):
+            return True
+        pw = os.environ.get("AMPRENTA_ADMIN")
+        auth = self.headers.get("Authorization", "")
+        if not pw or not auth.startswith("Basic "):
+            return False
+        try:
+            given = base64.b64decode(auth[6:]).decode("utf-8").split(":", 1)[1]
+        except (ValueError, IndexError):
+            return False
+        return hmac.compare_digest(given.encode(), pw.encode())
+
+    def public(self):
+        # ce merge fara parola si pe server: telefoanele, actualizarea aplicatiei, paginile de smart link ale fanilor
+        p = urlparse(self.path).path
+        return p == "/api/listen" or p.startswith("/l/") or p in ("/health", "/app/version", "/app/amprenta-live.apk")
+
+    def gate(self):
+        """Cu AMPRENTA_ADMIN setata, tot panoul cere parola. Intoarce True daca cererea a fost oprita."""
+        if not os.environ.get("AMPRENTA_ADMIN") or self.public() or self.trusted():
+            return False
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Amprenta", charset="UTF-8"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return True
+
     def send_json(self, code, body):
         data = json.dumps(body).encode()
         self.send_response(code)
@@ -601,7 +631,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.gate():
+            return
         u = urlparse(self.path)
+        if u.path == "/health":   # verificarea de stare a Railway
+            return self.send_json(200, {"ok": True})
         if u.path == "/login":
             try:
                 return self.redirect(google_login.login_url(self.headers.get("Host", ""), PORT))
@@ -623,11 +657,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, video_stats(vid))
             except Exception as e:   # video privat, sters, retea
                 return self.send_json(502, {"error": str(e)[:300]})
-        if u.path == "/api/releases" and self.client_address[0] == "127.0.0.1":   # are emailurile fanilor: doar laptopul
+        if u.path == "/api/releases" and self.trusted():   # are emailurile fanilor: doar laptopul
             return self.send_json(200, [release_view(r) for r in load_releases()])
         if u.path.startswith("/l/"):
             return self.smart_link(u)
-        if u.path == "/api/fanpulse" and self.client_address[0] == "127.0.0.1":
+        if u.path == "/api/fanpulse" and self.trusted():
             url = parse_qs(u.query).get("url", [""])[0].strip()
             if not YT.match(url):
                 return self.send_error(422)
@@ -722,12 +756,14 @@ class Handler(SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        if self.gate():
+            return
         if self.path.startswith("/api/listen?"):
             return self.listen_phone()
         if self.path.startswith("/l/") and self.path.endswith("/fan"):   # formularul public al smart link-ului
             return self.smart_fan(self.path[3:-4])
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
-        if self.client_address[0] != "127.0.0.1":   # cu --host 0.0.0.0, doar laptopul adauga, sterge si porneste Studio
+        if not self.trusted():   # doar laptopul (sau, pe server, administratorul) adauga, sterge si porneste Studio
             return self.send_error(403, "doar de pe laptop")
         if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete", "/api/teaser", "/api/releases") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send_error(400)
@@ -750,13 +786,31 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(400)
             return self.send_json(200, {"deleted": sid}) if delete_song(sid) else self.send_error(404)
         try:
-            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))
             url, artist, title = (str(d.get(k, "")).strip() for k in ("url", "artist", "title"))
-        except (ValueError, AttributeError):
+            name = os.path.basename(str(d.get("audio_name", "")))[:120]
+            audio = data_url(d.get("audio"), None, 40)   # piesa urcata de pe calculator, max 40 MB
+        except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
-        if not YT.match(url) or not (0 < len(artist) <= 120 and 0 < len(title) <= 120):
-            return self.send_error(422, "Link YouTube, artist si titlu sunt obligatorii")
-        threading.Thread(target=add_song, args=(url, artist, title), daemon=True).start()
+        if not (0 < len(artist) <= 120 and 0 < len(title) <= 120):
+            return self.send_error(422, "Artist si titlu sunt obligatorii")
+        if audio:
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in AUDIO_EXT:
+                return self.send_error(422, "piesa trebuie sa fie MP3, WAV, M4A, FLAC sau OGG")
+            fd, path = tempfile.mkstemp(suffix=ext, dir=os.path.join(fp.HERE, "data"))
+            with os.fdopen(fd, "wb") as f:
+                f.write(audio)
+            def run():   # ca la YouTube: dupa amprentare audio-ul nu ramane pe disc
+                try:
+                    add_song(path, artist, title, "fisier: " + name)
+                finally:
+                    os.remove(path)
+            threading.Thread(target=run, daemon=True).start()
+        elif YT.match(url):
+            threading.Thread(target=add_song, args=(url, artist, title), daemon=True).start()
+        else:
+            return self.send_error(422, "Link YouTube sau fisier audio, plus artist si titlu")
         self.send_response(202)
         self.end_headers()
 
@@ -911,8 +965,8 @@ def main():
     ap.add_argument("--no-tv", action="store_true", help="fara canalele TV din tv.json")
     ap.add_argument("--parallel", type=int, default=150, help="capturi simultane")
     ap.add_argument("--refresh", action="store_true")
-    ap.add_argument("--port", type=int, default=8040)
-    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 ca telefonul din aceeasi retea sa poata trimite mostre")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8040)))   # PORT il da Railway
+    ap.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"), help="0.0.0.0 ca telefonul din aceeasi retea sa poata trimite mostre")
     args = ap.parse_args()
     global MON, TOKEN, PORT
     PORT = args.port

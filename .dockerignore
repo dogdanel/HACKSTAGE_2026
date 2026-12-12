@@ -1,0 +1,16 @@
+.git
+**/__pycache__
+# secrete si fisiere locale: nu intra in imagine
+client_secret.json
+token.json
+**/.env
+android/build/*.keystore
+# date si media generate local (pe server, datele stau in volum)
+amprenta/data
+studio/output/*
+!studio/output/.gitkeep
+hub/media
+prezentare
+ugc-test
+.taste-skill
+**/.impeccable

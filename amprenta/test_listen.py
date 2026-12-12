@@ -44,5 +44,39 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     csv_ = urllib.request.urlopen(url + f"/api/fisa?loc=Romexpo&from={int(now - 3600)}&to={int(now + 60)}&format=csv").read().decode("utf-8-sig")
     assert "Test;A;;" in csv_, csv_
     assert "<script" not in monitor.location_sheet("<script>", now - 60, now)   # numele locului se scapa in HTML
+    # piesa urcata de pe calculator la "Adauga piesa": serverul o scrie temporar, o da la amprentat cu numele ei, apoi o sterge
+    import base64
+    seen = []
+    real_add, monitor.add_song = monitor.add_song, lambda path, a, t, src=None: seen.append((os.path.exists(path), a, t, src, path))
+    def add(body):
+        req = urllib.request.Request(url + "/api/songs", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        try:
+            return urllib.request.urlopen(req).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    wav = "data:audio/wav;base64," + base64.b64encode(open(clip, "rb").read()).decode()
+    assert add({"artist": "Test", "title": "B", "audio": wav, "audio_name": "Test - B.wav"}) == 202
+    for _ in range(50):
+        if seen: break
+        time.sleep(0.1)
+    ok, a_, t_, src, path = seen[0]
+    assert ok and (a_, t_, src) == ("Test", "B", "fisier: Test - B.wav"), seen
+    time.sleep(0.2)
+    assert not os.path.exists(path)   # audio-ul nu ramane pe disc
+    assert add({"artist": "Test", "title": "B", "audio": wav, "audio_name": "x.exe"}) == 422
+    assert add({"artist": "Test", "title": "B"}) == 422   # nici link, nici fisier
+    monitor.add_song = real_add
+    # pe server (AMPRENTA_ADMIN setata): panoul cere parola, telefonul si actualizarea aplicatiei nu
+    os.environ["AMPRENTA_ADMIN"] = "parola-test"
+    def code(path, pw=None):
+        h = {"Authorization": "Basic " + base64.b64encode(f"admin:{pw}".encode()).decode()} if pw else {}
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url + path, headers=h)).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    assert code("/api/state") == 401 and code("/api/state", "gresit") == 401 and code("/api/state", "parola-test") == 200
+    assert code(f"/api/fisa?loc=Romexpo&from={int(now - 60)}&to={int(now)}") == 401
+    assert post("abc123")["ok"] and code("/health") == 200
+    del os.environ["AMPRENTA_ADMIN"]
     srv.shutdown()
     print("ok")

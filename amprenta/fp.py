@@ -196,7 +196,7 @@ def youtube_audio(url, tmp):
     return glob.glob(os.path.join(tmp, "a.*"))[0]
 
 
-def add(src, artist, title):
+def add(src, artist, title, source=None):
     c = db()
     with tempfile.TemporaryDirectory() as tmp:   # audio-ul descarcat nu ramane pe disc, doar amprenta
         print("etapa: descarc", flush=True)  # monitor.py citeste etapele pentru bara de incarcare din pagina
@@ -208,7 +208,7 @@ def add(src, artist, title):
     print("etapa: amprentez", flush=True)
     hs, S, p = fingerprint(y)
     sid = c.execute("INSERT INTO songs(artist,title,source,seconds,n_hashes) VALUES(?,?,?,?,?)",
-                    (artist, title, src, y.size / SR, len(hs))).lastrowid
+                    (artist, title, source or src, y.size / SR, len(hs))).lastrowid
     c.executemany("INSERT INTO hashes VALUES(?,?,?)", [(h, sid, t) for h, t in hs])
     c.commit()
     os.makedirs(FPDIR, exist_ok=True)
@@ -220,6 +220,7 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("add"); a.add_argument("src"); a.add_argument("--artist", required=True); a.add_argument("--title", required=True)
+    a.add_argument("--source", help="ce se noteaza ca sursa (pentru fisiere urcate: numele lor, nu calea temporara)")
     m = sub.add_parser("match"); m.add_argument("src"); m.add_argument("--seconds", type=float, default=10)
     sub.add_parser("list")
     sub.add_parser("export", help="scrie amprentele in amprente/ (pentru repo)")
@@ -228,7 +229,7 @@ def main():
         print("exportat: %d piese, %d hash-uri" % export_shared(db()))
         return
     if args.cmd == "add":
-        add(args.src, args.artist, args.title)
+        add(args.src, args.artist, args.title, args.source)
     elif args.cmd == "match":
         c = db()
         hs, _, _ = fingerprint(decode(args.src, args.seconds))
