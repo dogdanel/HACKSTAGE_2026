@@ -46,7 +46,7 @@ def find_inputs(folder):
     return found
 
 
-def main(inp, out_root, start=None, momente=3):
+def main(inp, out_root, start=None, momente=3, variante=True):
     t0 = time.time()
     f = find_inputs(inp)
     out = out_root / f["audio"].stem
@@ -69,7 +69,8 @@ def main(inp, out_root, start=None, momente=3):
     print("hook: " + str(hook) + "".join(f"\nmoment {k}: {h['start']}s" for k, h in enumerate(hooks[1:], 2)))
     for k in range(1, len(hooks) + 1):
         normalize(out / ("hook.wav" if k == 1 else f"hook_{k}.wav"))
-    make_variants(out / "hook.wav", out)
+    if variante:
+        make_variants(out / "hook.wav", out)
     if f["video"]:
         vdur = video_duration(f["video"])
         # Dacă video-ul e clipul oficial (aceeași durată ca piesa) fiecare moment are imaginea lui; altfel de la început.
@@ -86,11 +87,14 @@ def main(inp, out_root, start=None, momente=3):
             jobs = [
                 render.submit(make_canvas, f["video"], out / "canvas.mp4", vstarts[0], bars, framings[0]),
                 render.submit(make_ugc, clip[0], out / "hook.wav", clip[1], out / "ugc.mp4", *clip[2:]),
-                render.submit(make_ugc, clip[0], out / "hook_slowed_reverb.wav", clip[1], out / "ugc_slowed_reverb.mp4",
-                              *clip[2:], speed=SLOW_DOWN, dreamy=True),
-                render.submit(make_ugc, clip[0], out / "hook_sped_up.wav", clip[1], out / "ugc_sped_up.mp4",
-                              *clip[2:], speed=SPEED_UP),
             ]
+            if variante:
+                jobs += [
+                    render.submit(make_ugc, clip[0], out / "hook_slowed_reverb.wav", clip[1], out / "ugc_slowed_reverb.mp4",
+                                  *clip[2:], speed=SLOW_DOWN, dreamy=True),
+                    render.submit(make_ugc, clip[0], out / "hook_sped_up.wav", clip[1], out / "ugc_sped_up.mp4",
+                                  *clip[2:], speed=SPEED_UP),
+                ]
             jobs += [render.submit(make_ugc, f["video"], out / f"hook_{k}.wav", f["lyrics"], out / f"ugc_{k}.mp4",
                                    h["start"], vstarts[k - 1], bars, framings[k - 1])
                      for k, h in enumerate(hooks[1:], 2)]
@@ -123,6 +127,7 @@ if __name__ == "__main__":
     ap.add_argument("url", nargs="?", help="link YouTube (opțional); altfel folosește ce e deja în input/")
     ap.add_argument("--start", type=seconds, help="unde începe refrenul, ex. 1:43 (altfel îl caută singur)")
     ap.add_argument("--momente", type=int, default=3, help="câte bucăți din piesă primesc clip UGC (implicit 3)")
+    ap.add_argument("--fara-variante", action="store_true", help="fără variantele slowed + reverb și sped up")
     ap.add_argument("--input", type=Path, default=HERE / "input")
     ap.add_argument("--output", type=Path, default=HERE / "output")
     a = ap.parse_args()
@@ -132,4 +137,4 @@ if __name__ == "__main__":
         except Exception as e:  # yt_dlp.DownloadError și erorile de rețea
             sys.exit(f"\n! Descărcarea a eșuat: {str(e).splitlines()[-1][:200]}\n"
                      "  Rulează din nou aceeași comandă: continuă de unde a rămas.")
-    main(a.input, a.output, a.start, max(1, a.momente))
+    main(a.input, a.output, a.start, max(1, a.momente), not a.fara_variante)

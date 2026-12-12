@@ -12,7 +12,8 @@ import argparse, hmac, json, os, random, re, secrets, subprocess, sys, tempfile,
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp, locuri
 import functools, mimetypes
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlencode
+import shutil
 
 ROOT = os.path.dirname(fp.HERE)  # radacina repo-ului: google_login.py si studio/
 sys.path.insert(0, ROOT)
@@ -23,6 +24,16 @@ STUDIO_OUT = os.path.realpath(os.path.join(STUDIO, "output"))
 START = re.compile(r"^(\d{1,2}:[0-5]\d|\d{1,4})$")
 studio_job = {"running": False, "url": None, "ok": None, "dir": None, "log": []}
 studio_lock = threading.Lock()
+# Cele ~930 de posturi + TV ocupa toata reteaua: o descarcare YouTube nu mai trece deloc (masurat: >90 s doar
+# pentru informatiile clipului). Cat timp Studio sau "Adauga piesa" descarca, monitorul ia o pauza.
+FREE, BUSY, busy_lock = threading.Event(), set(), threading.Lock()
+FREE.set()
+
+
+def pause(key, on):
+    with busy_lock:
+        (BUSY.add if on else BUSY.discard)(key)
+        FREE.clear() if BUSY else FREE.set()
 
 STATIONS = os.path.join(fp.HERE, "data", "stations_raw.json")
 API = "https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/RO?hidebroken=true&order=clickcount&reverse=true&limit=2000"
@@ -91,6 +102,7 @@ class Monitor:
         """Radio: conectare noua la fiecare 30 s, 10 s de audio."""
         time.sleep(random.uniform(0, self.every))   # posturile nu pornesc toate odata
         while True:
+            FREE.wait()
             t0 = time.time()
             try:
                 with self.slots:   # conectarea la un stream dureaza pana la ~30 s, de aici marja
@@ -107,6 +119,7 @@ class Monitor:
         Din fluxul continuu se ia ultimele 10 s la fiecare 30 s."""
         need = fp.SR * 2 * self.window
         while True:
+            FREE.wait()
             cmd = ["ffmpeg", "-v", "error", "-nostdin", "-user_agent", "Mozilla/5.0"]
             if st.get("referer"):
                 cmd += ["-referer", st["referer"]]
@@ -116,7 +129,7 @@ class Monitor:
             buf, last = bytearray(), time.time()
             while True:
                 chunk = p.stdout.read(fp.SR * 2)   # ~1 s de audio
-                if not chunk:
+                if not chunk or not FREE.is_set():
                     break
                 buf += chunk
                 del buf[:-need]
@@ -131,6 +144,8 @@ class Monitor:
             errf.seek(0)
             err = (errf.read().decode("utf-8", "replace").strip().splitlines() or ["stream oprit"])[-1]
             errf.close()
+            if not FREE.is_set():
+                continue   # oprit de noi pentru o descarcare YouTube, nu cazut
             self.fail(st, time.time(), err.replace("Error number -138 occurred", "serverul nu raspunde (timeout)"))
             time.sleep(15)
 
@@ -244,14 +259,17 @@ def add_song(url, artist, title):
     p = subprocess.Popen([sys.executable, "-u", os.path.join(fp.HERE, "fp.py"), "add", url, "--artist", artist, "--title", title],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     out = []
+    pause(key, True)
     for line in p.stdout:  # etapele si tot ce scrie fp.py/yt-dlp ajung live in pagina prin /api/state
         if line.startswith("etapa: "):
             JOBS[key]["step"] = line[7:].strip()
+            pause(key, JOBS[key]["step"] == "descarc")
         elif line.strip():
             out.append(line.strip())
         if line.strip():
             JOBS[key]["log"].append(time.strftime("%H:%M:%S ") + line.strip())
             del JOBS[key]["log"][:-60]
+    pause(key, False)
     if p.wait():
         JOBS[key]["status"] = "esuat: " + (out or ["eroare necunoscuta"])[-1][:160]
         time.sleep(30)
@@ -311,21 +329,85 @@ def yt_info(url):
             "uploaded": info.get("upload_date"), "duration": info.get("duration")}
 
 
-def run_studio(url, start):
+def studio_extras(url, lyrics, posts):
+    """Pune in studio/input/ coperta (thumbnail-ul YouTube), versurile (lipite in pagina sau gasite pe LRCLIB) si postarile.
+    Fara ele Studio sare peste carusel, versurile din clipuri si descrieri."""
+    inp = os.path.join(STUDIO, "input")
+    old = os.path.join(inp, "vechi")
+    os.makedirs(old, exist_ok=True)
+    for f in os.listdir(inp):   # extrasele piesei trecute nu se amesteca cu piesa noua; se muta, nu se sterg
+        if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".lrc", ".txt")):
+            os.replace(os.path.join(inp, f), os.path.join(old, f))
+    log = lambda m: studio_job["log"].append(time.strftime("%H:%M:%S ") + m)
+    vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url).group(1)
+    for size in ("maxresdefault", "hqdefault"):   # maxres lipseste la unele clipuri
+        try:
+            data = urllib.request.urlopen(f"https://i.ytimg.com/vi/{vid}/{size}.jpg", timeout=20).read()
+            with open(os.path.join(inp, "coperta.jpg"), "wb") as f:
+                f.write(data)
+            log("coperta: am luat thumbnail-ul clipului de pe YouTube")
+            break
+        except OSError:
+            pass
+    ext = ".lrc" if re.search(r"\[\d+:\d", lyrics) else ".txt"
+    if not lyrics:
+        try:
+            info = yt_info(url)
+            first = re.split(r"\s+(?:x|feat\.?|ft\.?|&|✗)\s+|,\s*", info["artist"], flags=re.I)[0]
+            hits = []
+            for q in dict.fromkeys([f"{info['artist']} {info['title']}", f"{first} {info['title']}"]):  # "A x B" adesea lipseste
+                req = urllib.request.Request("https://lrclib.net/api/search?" + urlencode({"q": q}),
+                                             headers={"User-Agent": "Amprenta-HACKSTAGE/1.0"})
+                hits = json.load(urllib.request.urlopen(req, timeout=20))
+                if hits:
+                    break
+            hit = next((h for h in hits if h.get("syncedLyrics")), None) or next((h for h in hits if h.get("plainLyrics")), None)
+            if hit:
+                lyrics, ext = (hit["syncedLyrics"], ".lrc") if hit.get("syncedLyrics") else (hit["plainLyrics"], ".txt")
+                log(f"versuri: gasite pe LRCLIB ({hit['artistName']} - {hit['trackName']}, {'sincronizate' if ext == '.lrc' else 'fara timpi'})")
+            else:
+                log("versuri: LRCLIB nu le are; lipeste-le in pagina ca sa ai carusel si versuri in clipuri")
+        except Exception as e:   # fara versuri Studio merge oricum, doar fara carusel
+            log(f"versuri: cautarea pe LRCLIB a esuat ({str(e)[:80]})")
+    else:
+        log("versuri: cele lipite in pagina")
+    if lyrics:
+        with open(os.path.join(inp, "versuri" + ext), "w", encoding="utf-8") as f:
+            f.write(lyrics)
+    if posts:
+        with open(os.path.join(inp, "postari.txt"), "w", encoding="utf-8") as f:
+            f.write(posts)
+        if not (os.environ.get("ANTHROPIC_API_KEY") or shutil.which("claude")):
+            log("descrieri: lipseste ANTHROPIC_API_KEY (sau Claude Code instalat); fara ea descrierile nu se pot scrie")
+
+
+def run_studio(url, start, momente=3, lyrics="", posts=""):
     """Ruleaza studio/run.py ca proces separat (codul Studio ramane neatins) si tine ultimele 200 de linii de log."""
-    cmd = [sys.executable, "-u", "run.py", url] + (["--start", start] if start else [])
+    cmd = [sys.executable, "-u", "run.py", url, "--momente", str(momente), "--fara-variante"] + (["--start", start] if start else [])
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     before = set(os.listdir(STUDIO_OUT)) if os.path.isdir(STUDIO_OUT) else set()
     ok = False
+    pause("studio", True)
+    studio_job["log"].append(time.strftime("%H:%M:%S ") + "monitorul radio/TV ia o pauza cat descarc de pe YouTube")
+    try:
+        studio_extras(url, lyrics, posts)
+    except OSError as e:
+        studio_job["log"].append(f"! nu am putut pregati coperta/versurile: {e}")
     try:
         p = subprocess.Popen(cmd, cwd=STUDIO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              encoding="utf-8", errors="replace", env=env)
         for line in p.stdout:
-            studio_job["log"].append(line.rstrip())
+            if line.startswith("[h264 @"):
+                continue   # avertismente inofensive ale decodorului video (cadre H.264 imperfecte), nu erori
+            if "studio" in BUSY and line.strip() and not line.startswith(("descarc ", "WARNING")):
+                pause("studio", False)
+                studio_job["log"].append(time.strftime("%H:%M:%S ") + "descarcare gata: monitorul radio/TV asculta din nou")
+            studio_job["log"].append(time.strftime("%H:%M:%S ") + line.rstrip())
             del studio_job["log"][:-200]
         ok = p.wait() == 0
     except OSError as e:
         studio_job["log"].append(f"Nu am putut porni Studio: {e}")
+    pause("studio", False)
     dirs = [d for d in os.listdir(STUDIO_OUT) if os.path.isdir(os.path.join(STUDIO_OUT, d))] if os.path.isdir(STUDIO_OUT) else []
     # folderul piesei e cel nou aparut sau, daca piesa exista deja, cel modificat ultimul
     new = [d for d in dirs if d not in before] or sorted(dirs, key=lambda d: os.path.getmtime(os.path.join(STUDIO_OUT, d)))[-1:]
@@ -336,7 +418,7 @@ def studio_state():
     d = studio_job["dir"]
     folder = os.path.join(STUDIO_OUT, d) if d else None
     files = sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []
-    return {**{k: studio_job[k] for k in ("running", "url", "ok", "dir")}, "log": studio_job["log"][-40:],
+    return {**{k: studio_job.get(k) for k in ("running", "url", "ok", "dir", "since")}, "log": studio_job["log"][-40:],
             "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files]}
 
 
@@ -472,17 +554,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def start_studio(self):
         try:
-            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 65536)))
             url, start = str(d.get("url", "")).strip(), str(d.get("start", "")).strip()
-        except (ValueError, AttributeError):
+            momente = int(d.get("momente") or 3)
+            lyrics, posts = str(d.get("lyrics", "")).strip()[:20000], str(d.get("posts", "")).strip()[:20000]
+        except (ValueError, AttributeError, TypeError):
             return self.send_error(400)
-        if not YT.match(url) or (start and not START.match(start)):
+        if not YT.match(url) or (start and not START.match(start)) or not 1 <= momente <= 5:
             return self.send_error(422, "Link YouTube obligatoriu; inceputul refrenului ca 1:43 sau 103")
         with studio_lock:  # Studio lucreaza in input/ si output/, deci o singura piesa odata
             if studio_job["running"]:
                 return self.send_error(409, "Studio lucreaza deja la o piesa")
-            studio_job.update(running=True, url=url, ok=None, dir=None, log=[])
-        threading.Thread(target=run_studio, args=(url, start), daemon=True).start()
+            studio_job.update(running=True, url=url, ok=None, dir=None, log=[], since=time.time())
+        threading.Thread(target=run_studio, args=(url, start, momente, lyrics, posts), daemon=True).start()
         self.send_response(202)
         self.end_headers()
 
