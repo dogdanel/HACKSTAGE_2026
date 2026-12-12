@@ -2,7 +2,7 @@
 Uz: python hype.py            (cere filmare/*.mp4 facute de filmeaza.mjs si scene_studio.py, plus Piper)
 Fiecare BATAIE = o replica de voce + 1-4 cadre care impart durata replicii.
 Cadre: ("card", "TEXT", stil) sau ("clip", fisier, start_s, (cx, cy) unde loveste zoom-ul, zoom_final).
-Vocea vine din Piper; pentru Higgsfield pui fisierele in hype/voce/NN.wav si rulezi cu --pastreaza-vocea."""
+Vocea: hype/knox/NN.mp3 (Higgsfield, ElevenLabs v4, vocea Knox, cu [shouting]) daca exista, altfel Piper."""
 import os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +48,12 @@ def voice(i, text):
     """Piper mai rapid, apoi putin mai sus si mai apasat (Piper nu poate striga: asta e maximul lui)."""
     raw, out = os.path.join(W, f"v{i:02d}_raw.wav"), os.path.join(W, "voce", f"{i:02d}.wav")
     if "--pastreaza-vocea" in sys.argv and os.path.exists(out):
+        return out
+    hf = os.path.join(W, "knox", f"{i:02d}.mp3")   # vocea Higgsfield (ElevenLabs v4, Knox, [shouting]), daca exista
+    if os.path.exists(hf):
+        ff("-i", hf, "-af", "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,"
+           "areverse,highpass=f=90,acompressor=threshold=-24dB:ratio=6:attack=3:release=60:makeup=4,asoftclip=type=tanh:threshold=0.8,"
+           "aecho=0.8:0.35:30:0.12,aresample=48000,loudnorm=I=-11:TP=-1:LRA=5", out)
         return out
     subprocess.run([os.path.join(PIPER, "piper", "piper.exe"), "-m", os.path.join(PIPER, "voices", "ro_RO-mihai-medium.onnx"),
                     "-f", raw, "--length_scale", "0.86", "--sentence_silence", "0.12"],
