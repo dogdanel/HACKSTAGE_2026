@@ -10,7 +10,7 @@ from collections import Counter
 from urllib.parse import urlparse, parse_qs
 import argparse, json, os, random, re, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-import fp
+import fp, locuri
 
 STATIONS = os.path.join(fp.HERE, "data", "stations_raw.json")
 API = "https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/RO?hidebroken=true&order=clickcount&reverse=true&limit=2000"
@@ -39,7 +39,6 @@ class Monitor:
         self.c = fp.db()
         self.lock = threading.Lock()
         self.idx = fp.load_index(self.c)
-        self.last = {}   # (post, piesa) -> ultima detectie
         threading.Thread(target=self.reload, daemon=True).start()
 
     def reload(self):
@@ -63,11 +62,12 @@ class Monitor:
         r = fp.match(hs, self.idx)
         note = "liniste/vorba" if not hs else ""
         if r and r["song_id"]:
-            key = (st["name"], r["song_id"])
-            if t0 - self.last.get(key, 0) > SAME_AIRING_S:
-                self.write("INSERT INTO detections VALUES(?,?,?,?,?)",
-                           (t0, st["name"], r["song_id"], r["score"], r["offset_s"]))
-            self.last[key] = t0
+            # regula: o difuzare se numara o singura data pe post. Verificarea se face in baza (rezista la reporniri):
+            # aceeasi piesa pe acelasi post in ultimele 5 min SAU cu acelasi moment de inceput (+-60 s) = aceeasi difuzare.
+            self.write("INSERT INTO detections SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM detections "
+                       "WHERE station=? AND song_id=? AND (ts > ? OR abs((ts - offset_s) - ?) < 60))",
+                       (t0, st["name"], r["song_id"], r["score"], r["offset_s"],
+                        st["name"], r["song_id"], t0 - SAME_AIRING_S, t0 - r["offset_s"]))
             note = f"piesa #{r['song_id']} scor {r['score']}"
         self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 1, note))
 
@@ -146,6 +146,17 @@ def state():
     return {"now": time.time(), "songs": songs, "detections": det, "stations": sts, "jobs": list(JOBS.values())}
 
 
+_LOC = None
+
+
+def station_loc(name):
+    """[lat, lon] pentru harta sau None (retele nationale, doar online, TV)."""
+    global _LOC
+    if _LOC is None:
+        _LOC = {x["name"].strip(): locuri.locate(x) for x in json.load(open(STATIONS, encoding="utf-8"))} if os.path.exists(STATIONS) else {}
+    return _LOC.get(name)
+
+
 def song_stats(song_id, t_from, t_to):
     """Statistici pentru o piesa intr-o perioada: posturi descrescator, serie in timp, trend fata de perioada anterioara."""
     from datetime import datetime
@@ -157,7 +168,7 @@ def song_stats(song_id, t_from, t_to):
     prev_by = dict(prev)
     prev_total = sum(prev_by.values())
     by = Counter(st for _, st in rows)
-    stations = [{"station": st, "plays": n, "prev": prev_by.get(st, 0)} for st, n in by.most_common()]
+    stations = [{"station": st, "plays": n, "prev": prev_by.get(st, 0), "loc": station_loc(st)} for st, n in by.most_common()]
     # serie: pe ore pana la 2 zile, altfel pe zile (ora locala a laptopului = Europe/Bucharest)
     hourly = span <= 2 * 86400
     step = 3600 if hourly else 86400

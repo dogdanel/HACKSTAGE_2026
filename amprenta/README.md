@@ -34,6 +34,14 @@ Raportul se exportă CSV (separator `;`, UTF-8 cu BOM, se deschide direct în Ex
 
 Două feluri: **Rezumat** (artist, piesă, post, număr de difuzări, prima și ultima) și **Difuzări** (fiecare detecție cu data și ora).
 
+## Regula de numărare
+
+O difuzare se numără o singură dată pe post: aceeași piesă pe același post în 5 minute, sau cu același moment de început (±60 s), e aceeași difuzare. Verificarea se face în baza de date, deci ține și după repornirea monitorului.
+
+## Harta
+
+În panoul piesei, harta arată posturile care au difuzat-o; mărimea punctului crește cu numărul de difuzări. Locul vine din coordonatele radio-browser, altfel din orașul din numele postului sau din județ (`locuri.py`, ~556 din 935 posturi). Rețelele naționale, posturile doar online și TV-ul n-au un loc anume și sunt listate sub hartă. Conturul României: Natural Earth 1:50m (domeniu public).
+
 ## TV
 
 Canalele TV de muzică sunt în `tv.json`, cu adresele HLS din player-ele oficiale ale posturilor (Kiss TV, Magic TV, Rock TV, Atomic TV, Tele7music, Party Mix, Taraf TV, Favorit TV, Etno TV, TV AS). Se ascultă doar sunetul (`-vn`), dar HLS descarcă și video (2-5 Mbps pe canal). Pe o rețea obișnuită, rulează cu `--parallel 40` ca radioul să lase loc TV-ului, sau `--no-tv`.

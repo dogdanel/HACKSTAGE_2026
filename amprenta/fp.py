@@ -110,6 +110,7 @@ def db(path=None):
       CREATE TABLE IF NOT EXISTS hashes(hash INTEGER, song_id INTEGER, t INTEGER);
       CREATE INDEX IF NOT EXISTS ix_hash ON hashes(hash);
       CREATE TABLE IF NOT EXISTS detections(ts REAL, station TEXT, song_id INTEGER, score INT, offset_s REAL);
+      CREATE INDEX IF NOT EXISTS ix_det ON detections(station, song_id, ts);
       CREATE TABLE IF NOT EXISTS station_status(station TEXT PRIMARY KEY, url TEXT, ts REAL, ok INT, note TEXT);
     """)
     return c

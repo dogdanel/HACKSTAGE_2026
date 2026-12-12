@@ -127,6 +127,12 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .chart rect.b { fill:var(--gold); }
 .chart rect.z { fill:var(--control); }
 .chart text { fill:var(--faint); font-size:11px; font-family:var(--body); }
+.map { width:100%; display:block; }
+.map .ro { fill:var(--raised); stroke:var(--control); stroke-width:1; stroke-linejoin:round; }
+.map circle { fill:var(--gold); fill-opacity:.85; stroke:#0f0f0f; stroke-width:1.5; transform-box:fill-box; transform-origin:center; }
+.map text { fill:#191919; font:700 11px/1 var(--display); pointer-events:none; }
+.map-note { color:var(--faint); font-size:12px; margin-top:8px; }
+.map-note b { color:var(--muted); font-weight:400; }
 .ranks { list-style:none; }
 .ranks li { display:grid; grid-template-columns:24px minmax(0,1fr) 44px 52px; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--rule); }
 .ranks .r { color:var(--faint); }
@@ -222,6 +228,9 @@ input::placeholder { color:var(--faint); }
     </div>
     <h3 class="p-sec">Difuzări în timp <small id="p-bucket"></small></h3>
     <svg class="chart" id="p-chart" role="img" aria-label="Difuzări pe intervale"></svg>
+    <h3 class="p-sec" style="margin-top:26px">Unde s-a auzit <small>mărimea punctului = difuzări</small></h3>
+    <svg class="map" id="p-map" role="img" aria-label="Harta posturilor care au difuzat piesa"></svg>
+    <p class="map-note" id="p-national"></p>
     <h3 class="p-sec" style="margin-top:26px">Posturile, după numărul de difuzări <small>față de perioada anterioară</small></h3>
     <ol class="ranks" id="p-ranks"></ol>
     <div class="exp" style="margin-top:20px"><span>Raport pentru perioada aleasă:</span><a class="btn" id="p-exp-sum" download>Rezumat CSV</a><a class="btn quiet" id="p-exp-all" download>Difuzări CSV</a></div>
@@ -354,7 +363,7 @@ function range() {
   const span = {"24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY}[period];
   return [now - span, now, {"24h": "cele 24 h de dinainte", "7d": "cele 7 zile de dinainte", "30d": "cele 30 de zile de dinainte"}[period]];
 }
-const TREND = {"in crestere": ["în creștere", "up"], "in scadere": ["în scădere", "down"], "stabil": ["stabil", "flat"], "nou": ["nou în perioadă", "up"], "fara date": ["fără date", "flat"]};
+const TREND = {"in crestere": ["în creștere", "up"], "in scadere": ["în scădere", "down"], "stabil": ["stabil", "flat"], "nou": ["nou", "up"], "fara date": ["fără date", "flat"]};
 
 function chart(svg, st, grow) {
   const W = svg.clientWidth || 500, H = 130, base = 108, n = st.series.length;
@@ -362,7 +371,7 @@ function chart(svg, st, grow) {
   const fmt = t => st.bucket === "ora" ? new Date(t * 1000).toLocaleTimeString("ro-RO", {hour:"2-digit", minute:"2-digit"})
                                        : new Date(t * 1000).toLocaleDateString("ro-RO", {day:"numeric", month:"short"});
   const bars = st.series.map((b, i) => {
-    const h = b.plays ? Math.max(3, (base - 6) * b.plays / max) : 2;
+    const h = b.plays ? Math.max(3, (base - 18) * b.plays / max) : 2;
     return `<rect class="${b.plays ? "b" : "z"}" x="${(i * bw + bw * .15).toFixed(1)}" y="${base - h}" width="${(bw * .7).toFixed(1)}" height="${h}"><title>${fmt(b.t)}: ${b.plays} difuzări</title></rect>`;
   }).join("");
   const lab = [0, Math.floor(n / 2), n - 1].filter((v, i, a) => a.indexOf(v) === i)
@@ -371,6 +380,33 @@ function chart(svg, st, grow) {
   svg.innerHTML = bars + `<text x="${W}" y="10" text-anchor="end">max ${max}</text>` + lab;
   svg.querySelectorAll("rect").forEach(r => r.style.transformOrigin = `0 ${base}px`);
   if (grow) svg.querySelectorAll("rect.b").forEach((r, i) => move(r, { scaleY: [0, 1] }, { delay: i * .015, duration: .5 }));
+}
+
+// harta: conturul Romaniei (Natural Earth 1:50m, domeniu public) in Web Mercator, aceleasi coordonate ca punctele
+const WORLD = 256 * 64, RO = { w: 20.0, e: 30.0, n: 48.45, s: 43.45 };
+const RO_PATH = "M9476.0 5864.6L9480.8 5871.3L9486.8 5874.9L9500.9 5878.6L9502.2 5878.2L9502.3 5877.5L9501.3 5876.5L9501.2 5875.3L9501.9 5873.7L9503.8 5873.7L9507.0 5875.0L9513.1 5873.0L9522.0 5867.7L9530.2 5866.6L9537.7 5869.8L9541.5 5873.5L9543.9 5877.0L9543.2 5881.3L9542.7 5884.0L9540.7 5895.0L9539.4 5899.2L9537.2 5903.8L9514.0 5909.3L9515.5 5906.7L9515.0 5902.0L9514.0 5898.5L9516.2 5895.3L9510.9 5894.2L9508.7 5895.9L9506.9 5899.0L9508.5 5905.9L9505.9 5909.8L9505.0 5911.9L9504.8 5917.0L9503.3 5919.2L9503.0 5921.6L9506.7 5921.0L9505.1 5925.4L9498.1 5933.8L9495.7 5938.8L9496.3 5958.6L9493.2 5970.3L9493.0 5973.8L9485.6 5973.9L9483.4 5973.7L9476.4 5971.9L9468.6 5968.8L9464.0 5962.7L9461.0 5958.3L9454.4 5960.3L9453.1 5959.8L9451.3 5957.7L9446.3 5956.3L9440.2 5956.2L9426.3 5948.3L9424.8 5946.9L9413.9 5948.3L9397.6 5952.2L9385.1 5957.1L9372.3 5965.7L9367.0 5972.3L9361.0 5975.7L9352.4 5978.3L9337.0 5977.3L9321.0 5974.1L9303.9 5970.5L9294.6 5972.5L9282.0 5971.0L9263.1 5966.8L9249.0 5965.5L9235.1 5968.0L9232.7 5966.1L9232.2 5963.9L9232.8 5960.8L9234.7 5958.4L9238.1 5956.5L9239.9 5954.6L9240.1 5952.6L9236.3 5949.5L9228.5 5945.2L9225.3 5942.5L9224.6 5941.8L9224.3 5939.4L9222.7 5937.5L9219.7 5936.1L9217.4 5933.6L9215.8 5929.9L9216.1 5926.4L9218.5 5923.2L9221.5 5921.8L9225.1 5922.2L9226.7 5921.3L9226.1 5919.0L9222.5 5916.1L9215.9 5912.6L9209.2 5914.5L9202.4 5921.9L9197.5 5923.1L9194.5 5918.1L9189.1 5915.2L9181.4 5914.2L9176.7 5912.3L9174.9 5909.4L9171.5 5907.2L9164.1 5904.9L9164.0 5902.6L9165.2 5902.1L9167.9 5901.9L9171.4 5901.4L9172.0 5900.1L9172.0 5899.0L9169.2 5897.5L9166.4 5896.5L9164.9 5895.4L9164.0 5894.3L9163.8 5893.2L9164.6 5892.4L9165.8 5892.3L9166.9 5891.6L9167.5 5888.9L9169.0 5886.7L9170.1 5885.9L9170.0 5884.2L9168.9 5882.7L9167.4 5881.3L9165.1 5880.5L9158.0 5878.2L9154.5 5874.9L9152.3 5874.8L9148.8 5873.0L9145.1 5870.1L9141.9 5866.1L9138.4 5863.5L9137.5 5862.4L9137.4 5861.4L9138.0 5860.3L9138.0 5859.0L9137.1 5855.1L9137.7 5850.9L9137.5 5846.9L9137.5 5845.2L9136.8 5844.6L9136.2 5845.2L9135.3 5846.0L9134.5 5846.1L9131.9 5843.2L9128.7 5837.3L9126.5 5835.4L9122.2 5832.7L9118.5 5830.4L9115.9 5825.5L9113.2 5821.7L9115.0 5820.1L9125.3 5817.8L9130.2 5820.0L9132.3 5819.2L9134.4 5817.5L9135.6 5816.0L9135.8 5814.5L9136.8 5812.6L9140.3 5811.7L9149.5 5812.9L9153.3 5810.3L9154.6 5808.8L9155.5 5805.6L9156.5 5803.1L9159.8 5801.7L9159.7 5799.3L9159.2 5796.8L9161.1 5791.1L9162.3 5788.8L9164.2 5787.9L9166.4 5786.1L9170.4 5782.4L9169.4 5779.1L9170.2 5776.7L9174.3 5770.8L9177.4 5765.1L9177.4 5762.2L9177.8 5759.8L9180.6 5757.0L9183.5 5753.5L9187.3 5742.3L9188.7 5740.4L9191.2 5738.3L9193.0 5736.2L9193.2 5728.8L9195.0 5726.7L9198.3 5724.3L9201.7 5720.5L9204.4 5715.9L9206.5 5713.8L9209.2 5713.2L9212.2 5711.4L9215.6 5710.8L9218.9 5711.6L9220.9 5711.2L9224.0 5709.0L9232.0 5700.6L9233.1 5698.9L9234.8 5697.7L9241.2 5694.9L9242.9 5692.0L9245.1 5689.4L9248.0 5689.6L9257.3 5696.0L9267.4 5695.6L9269.2 5695.8L9269.8 5696.0L9271.0 5696.5L9284.4 5699.7L9286.4 5699.3L9287.0 5699.1L9292.4 5701.7L9297.1 5701.4L9301.6 5699.5L9306.3 5698.9L9310.6 5700.0L9313.9 5703.7L9322.4 5711.5L9324.9 5714.5L9328.8 5714.0L9333.1 5712.6L9337.5 5707.3L9350.9 5701.4L9361.1 5699.9L9371.1 5697.5L9382.7 5695.8L9386.0 5690.9L9387.9 5687.6L9389.2 5681.4L9395.4 5679.6L9401.3 5678.4L9403.5 5677.6L9407.8 5677.3L9411.1 5677.9L9416.3 5680.9L9419.9 5684.8L9421.4 5687.8L9424.5 5692.1L9427.7 5698.1L9431.3 5706.1L9432.1 5710.1L9433.4 5714.4L9436.1 5719.7L9441.2 5725.6L9442.0 5726.7L9444.3 5730.8L9448.7 5739.9L9452.5 5743.5L9455.8 5747.5L9457.3 5751.4L9459.7 5755.0L9465.1 5759.8L9469.6 5764.1L9473.1 5776.5L9475.6 5782.2L9477.2 5786.6L9476.4 5795.4L9477.4 5799.1L9475.4 5806.0L9471.7 5819.7L9470.8 5830.6L9471.5 5836.5L9471.6 5840.2L9472.5 5842.6L9473.4 5847.5L9473.6 5851.8L9472.3 5853.1L9470.4 5854.1L9469.7 5855.0L9471.4 5856.9L9473.7 5860.5L9476.0 5864.6Z";
+const mx = lon => (lon + 180) / 360 * WORLD;
+const my = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * WORLD; };
+function drawMap(svg, st, grow) {
+  const x0 = mx(RO.w), x1 = mx(RO.e), y0 = my(RO.n), y1 = my(RO.s);
+  const at = {}, national = [];
+  st.stations.forEach(x => {
+    if (!x.loc) return national.push(x);
+    const k = x.loc.map(v => v.toFixed(2)).join(",");
+    (at[k] ||= { loc: x.loc, plays: 0, names: [] }).plays += x.plays;
+    at[k].names.push(`${nm(x.station)}: ${x.plays}`);
+  });
+  const dots = Object.values(at).sort((a, b) => b.plays - a.plays).map(p =>
+    { const x = mx(p.loc[1]), y = my(p.loc[0]), r = 5 + 6 * Math.sqrt(p.plays);
+      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"><title>${esc(p.names.join("\n"))}</title></circle>`
+        + (p.plays > 1 ? `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${p.plays}</text>` : "") + `</g>`; }).join("");
+  svg.setAttribute("viewBox", `${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}`);
+  if (!svg.querySelector(".dots")) svg.innerHTML = `<path class="ro" d="${RO_PATH}"/><g class="dots"></g>`;
+  svg.querySelector(".dots").innerHTML = dots;
+  $("p-national").innerHTML = national.length
+    ? `Fără loc pe hartă (rețele naționale, doar online sau TV): ${national.map(x => `<b>${esc(nm(x.station))}</b> ${x.plays}`).join(", ")}.`
+    : "";
+  if (grow) svg.querySelectorAll("circle").forEach((c, i) => move(c, { scale: [0, 1] }, { delay: i * .04, type: "spring", bounce: .35, duration: .6 }));
 }
 
 async function loadPanel(grow) {
@@ -386,6 +422,7 @@ async function loadPanel(grow) {
   $("p-vs").textContent = st.change_pct === null ? (st.total ? `0 în ${vs}` : "") : `${st.change_pct > 0 ? "+" : ""}${st.change_pct}% față de ${vs} (${st.prev_total})`;
   $("p-bucket").textContent = st.bucket === "ora" ? "pe ore" : "pe zile";
   chart($("p-chart"), st, grow);
+  drawMap($("p-map"), st, grow);
   const max = Math.max(1, ...st.stations.map(x => x.plays));
   $("p-ranks").innerHTML = st.stations.map((x, i) => {
     const d = x.plays - x.prev;
