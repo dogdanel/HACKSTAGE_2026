@@ -14,7 +14,10 @@ CANVAS_SEC, XFADE_SEC = 8.0, 0.75
 CROP_9_16 = "crop=w=min(iw\\,ih*9/16):h=min(ih\\,iw*16/9)"
 UPSCALE = "scale=1080:1920:flags=lanczos,unsharp=5:5:0.6:5:5:0,setsar=1,fps=30"
 FACE_MODEL = Path(__file__).parent / "models" / "face_detection_yunet_2023mar.onnx"  # YuNet, opencv_zoo (MIT)
-ENCODE = ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+# Fire per codare: x264 ia implicit ~1,5 fire pe procesor. Pe un server cu 48 de procesoare, cele 5-7 clipuri randate
+# in paralel depasesc limita de 1000 de procese a containerului (Railway) si encoderul nu porneste. 4 fire ajung la 1080p.
+THREADS = os.environ.get("STUDIO_FFMPEG_THREADS", "4")
+ENCODE = ["-c:v", "libx264", "-threads", THREADS, "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 
 
 def vertical(bars=None, framing=None):
@@ -134,7 +137,7 @@ def detect_bars(src, start=0.0, seconds=10):
 
 
 def ffmpeg(*args):
-    subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", *args], check=True)
+    subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-filter_threads", "2", *args], check=True)
 
 
 def video_duration(path):
