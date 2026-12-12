@@ -18,6 +18,7 @@ Smart link și pagină „link in bio” cu toate platformele
 TikTok, Instagram, Spotify și YouTube într-un singur dashboard
 Alertă când sound-ul tău începe să fie folosit de alții
 Recomandări de tipul „fragmentul B merge mai bine, fă mai multe clipuri cu el”
+Amprenta: difuzări la radio și TV, live. Fiecare piesă primește o amprentă audio, iar posturile online din România (radio și canale TV de muzică) sunt ascultate continuu. Arată pe ce posturi s-a auzit piesa, de câte ori, trendul pe perioada aleasă și harta posturilor, cu export de raport CSV (`amprenta/`)
 
 4. Fani
 
