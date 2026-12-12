@@ -18,3 +18,10 @@ __pycache__/
 .taste-skill/
 amprenta/.taste-skill/
 android/build/
+
+# prezentare: filmarile, cadrele si montajul se regenereaza (node filmeaza.mjs, python voce.py, python montaj.py)
+prezentare/filmare/
+prezentare/montaj/
+prezentare/voce/*.wav
+prezentare/fanpulse-*.txt
+prezentare/prezentare.mp4

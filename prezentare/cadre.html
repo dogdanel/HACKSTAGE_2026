@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Cadre prezentare</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  /* aceleasi culori si litere ca panoul Amprenta */
+  :root { --ground:#0f0f0f; --surface:#171717; --raised:#262626; --text:#fdfdfd; --muted:#c4c4c4; --faint:#9a9a9a; --gold:#b7a985; --negative:#e5566f;
+          --display:"Montserrat", Helvetica, Arial, sans-serif; --body:Helvetica, Arial, sans-serif; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { height:100%; background:var(--ground); color:var(--text); font-family:var(--body); overflow:hidden; }
+  section { display:none; position:absolute; inset:0; padding:72px 96px; }
+  section.on { display:flex; flex-direction:column; justify-content:center; }
+  h1 { font-family:var(--display); font-weight:800; font-size:104px; line-height:.95; letter-spacing:-.03em; text-transform:uppercase; }
+  h2 { font-family:var(--display); font-weight:800; font-size:56px; letter-spacing:-.02em; text-transform:uppercase; }
+  p.lead { font-size:30px; color:var(--muted); margin-top:28px; max-width:30ch; }
+  .gold { color:var(--gold); }
+  .in { opacity:0; transform:translateY(24px); }
+  body.go .in { animation:in .7s cubic-bezier(.2,.7,.2,1) forwards; }   /* porneste cand scriptul de filmare da semnalul */
+  @keyframes in { to { opacity:1; transform:none; } }
+  .d1 { animation-delay:.4s } .d2 { animation-delay:1s } .d3 { animation-delay:1.6s } .d4 { animation-delay:2.2s } .d5 { animation-delay:2.8s } .d6 { animation-delay:3.4s }
+
+  /* trei module */
+  .trio { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:56px; }
+  .trio div { background:var(--surface); padding:36px 32px 40px; }
+  .trio b { display:block; font-family:var(--display); font-weight:800; font-size:34px; text-transform:uppercase; letter-spacing:-.01em; }
+  .trio span { display:block; color:var(--muted); font-size:22px; margin-top:12px; line-height:1.4; }
+
+  /* fan pulse */
+  .fp { display:grid; grid-template-columns:420px 1fr; gap:6px; margin-top:40px; }
+  .big { background:var(--surface); padding:36px; }
+  .big .n { font-family:var(--display); font-weight:800; font-size:120px; line-height:1; color:var(--gold); }
+  .big .l { font-size:22px; color:var(--muted); margin-top:8px; }
+  .bar { height:14px; background:var(--raised); margin-top:28px; display:flex; }
+  .bar i { display:block; height:100%; }
+  .quotes { background:var(--surface); padding:28px 36px; display:flex; flex-direction:column; gap:18px; }
+  .q { font-size:24px; line-height:1.35; }
+  .q em { font-style:normal; color:var(--gold); font-family:var(--display); font-weight:700; font-size:18px; display:block; margin-bottom:4px; }
+  .q.neg em { color:var(--negative); }
+</style>
+</head>
+<body>
+
+<section id="titlu">
+  <h1 class="in">Hub pentru<br>artiști</h1>
+  <p class="lead in d2">Clipuri, difuzări și fani pentru aceeași piesă, într-un singur loc.</p>
+  <p class="lead in d3 gold" style="font-size:22px">HACKSTAGE 2026 · București</p>
+</section>
+
+<section id="fanpulse">
+  <h2 class="in">Fan Pulse · <span class="gold">Habar n-ai tu</span></h2>
+  <p class="lead in d1" style="font-size:24px;margin-top:12px;max-width:none">Nicole Cherry feat. Grasu XXL · videoclipul oficial de pe YouTube · 169 de comentarii analizate</p>
+  <div class="fp">
+    <div class="big in d2">
+      <div class="n">60%</div>
+      <div class="l">le-a plăcut</div>
+      <div class="bar"><i style="width:60%;background:var(--gold)"></i><i style="width:2%;background:var(--negative)"></i></div>
+      <div class="l" style="margin-top:14px">2% critici · restul neutre</div>
+    </div>
+    <div class="quotes">
+      <div class="q in d3"><em>35 de aprecieri</em>„GRASU XXL e top”</div>
+      <div class="q in d4"><em>16 aprecieri</em>„Ce piesa. Ce colaborare. Ce video”</div>
+      <div class="q neg in d5"><em>critică · 3 aprecieri</em>„Oare nu e frumos sa ascultam «altceva», dar vechi?”</div>
+    </div>
+  </div>
+</section>
+
+<section id="final">
+  <h2 class="in">Aceeași piesă, trei răspunsuri</h2>
+  <div class="trio">
+    <div class="in d1"><b>Studio</b><span>Găsește hook-ul și face clipurile verticale, variantele și descrierile.</span></div>
+    <div class="in d2"><b>Amprenta</b><span>Arată unde se aude piesa: radio, TV și sala, live.</span></div>
+    <div class="in d3"><b>Fan Pulse</b><span>Spune ce le place fanilor și ce critică.</span></div>
+  </div>
+  <p class="lead in d5 gold" style="font-size:26px">Hub pentru artiști · HACKSTAGE 2026</p>
+</section>
+
+<script>
+  const show = () => { document.querySelectorAll("section").forEach(s => s.classList.toggle("on", "#" + s.id === location.hash)); };
+  addEventListener("hashchange", show); show();
+  if (!navigator.webdriver && !/headless/i.test(navigator.userAgent)) document.body.classList.add("go");   // deschis de mana: porneste singur
+</script>
+</body>
+</html>

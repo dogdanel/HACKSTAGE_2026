@@ -1,0 +1,1 @@
+Și pentru că muzica se aude și în săli, nu doar la radio, am transformat un telefon vechi într-un senzor. Aplicația ascultă douăsprezece secunde la fiecare jumătate de minut și trimite sunetul la laptop. Aici, la Romexpo, a recunoscut piesele care se cântau în sală. Pornește singură după restart și se actualizează singură.

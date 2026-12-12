@@ -1,0 +1,1 @@
+Din același hook ies variantele sped up și slowed, bucla de opt secunde pentru Spotify Canvas și clipul vertical, toate la volumul cerut de platformele de streaming. Dacă îi dai coperta și versurile, face și caruselul de imagini și descrierile scrise în stilul artistului, cu Claude.

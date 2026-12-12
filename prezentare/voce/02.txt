@@ -1,0 +1,1 @@
+Prima parte e studioul de conținut. Îi dai piesa, iar programul găsește singur refrenul care prinde. Se uită la trei lucruri: cât de tare e momentul, cât de dese sunt loviturile și cât de des revine aceeași melodie în piesă. Taie cincisprezece secunde pe bătaie și face din ele clipul vertical pentru TikTok și Reels, cu fața artistului urmărită în cadru.
