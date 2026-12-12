@@ -25,6 +25,8 @@ import html
 from datetime import date
 
 STUDIO = os.path.join(ROOT, "studio")
+with open(os.path.join(STUDIO, "genuri.json"), encoding="utf-8") as f:
+    GENURI = json.load(f)  # punctele colorate de pe sliderele Studio; un gen nou = o linie in genuri.json
 STUDIO_OUT = os.path.realpath(os.path.join(STUDIO, "output"))
 DATE = re.compile(r"^[\w .\-/]{0,16}$")   # data lansarii pe sticker, ex. 05.03 (gol = fara sticker)
 START = re.compile(r"^(\d{1,2}:[0-5]\d|\d{1,4})$")
@@ -466,10 +468,11 @@ def data_url(value, magic, max_mb):
     return raw
 
 
-def run_studio(url, start, momente=3, data="", upload=None):
+def run_studio(url, start, momente=3, data="", upload=None, greutati=None):
     """Ruleaza studio/run.py ca proces separat si tine ultimele 200 de linii de log. Fara url: piesa urcata (upload)."""
     cmd = ([sys.executable, "-u", "run.py"] + ([url] if url else []) + ["--momente", str(momente), "--fara-variante"]
-           + (["--start", start] if start else []) + (["--data", data] if data else []))
+           + (["--start", start] if start else []) + (["--data", data] if data else [])
+           + (["--greutati", ",".join(f"{w:g}" for w in greutati)] if greutati else []))
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     before = set(os.listdir(STUDIO_OUT)) if os.path.isdir(STUDIO_OUT) else set()
     ok = False
@@ -505,7 +508,7 @@ def studio_state():
     folder = os.path.join(STUDIO_OUT, d) if d else None
     files = sorted(os.listdir(folder)) if folder and os.path.isdir(folder) else []
     return {**{k: studio_job.get(k) for k in ("running", "url", "ok", "dir", "since")}, "log": studio_job["log"][-40:],
-            "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files]}
+            "files": [{"name": f, "url": f"/studio/{quote(d)}/{quote(f)}"} for f in files], "genuri": GENURI}
 
 
 fan_job = {"running": False, "url": None, "msg": "", "pct": 0, "total": None, "result": None, "error": None, "since": None}
@@ -940,10 +943,12 @@ class Handler(SimpleHTTPRequestHandler):
                 upload.update(name=name, ext=ext, audio=data_url(d["audio"], None, 40))
             momente = int(d.get("momente") or 3)
             data = str(d.get("data", "")).strip()
+            greutati = [float(w) for w in d["greutati"]] if d.get("greutati") else None  # energie, lovituri, repetare
         except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
         if (not YT.match(url) and not (upload and upload.get("audio"))) or (start and not START.match(start)) \
-                or not 1 <= momente <= 5 or not DATE.match(data):
+                or not 1 <= momente <= 5 or not DATE.match(data) \
+                or (greutati and (len(greutati) != 3 or not all(0 <= w <= 1 for w in greutati) or sum(greutati) <= 0)):
             return self.send_error(422, "Link YouTube obligatoriu; inceputul refrenului ca 1:43 sau 103")
         with studio_lock:  # Studio lucreaza in input/ si output/, deci o singura piesa odata
             if studio_job["running"]:
@@ -951,7 +956,7 @@ class Handler(SimpleHTTPRequestHandler):
             studio_job.update(running=True, url=url or "fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
         if upload and upload.get("audio"):
             url = ""   # piesa urcata are prioritate fata de link
-        threading.Thread(target=run_studio, args=(url, start, momente, data, upload), daemon=True).start()
+        threading.Thread(target=run_studio, args=(url, start, momente, data, upload, greutati), daemon=True).start()
         self.send_response(202)
         self.end_headers()
 

@@ -1,0 +1,5 @@
+{
+  "manele": {"nume": "Manele", "culoare": "#e5566f", "energie": 0.4, "lovituri": 0.2, "repetare": 0.4},
+  "trap": {"nume": "Trap", "culoare": "#5b8def", "energie": 0.6, "lovituri": 0.1, "repetare": 0.3},
+  "rap": {"nume": "Rap", "culoare": "#f2c94c", "energie": 0.4, "lovituri": 0.4, "repetare": 0.2}
+}
