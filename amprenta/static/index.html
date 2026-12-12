@@ -580,7 +580,7 @@ input[type=range]:focus-visible { outline:none; }
   <h2 id="h-songs">Piese urmărite <small>Apasă pe o piesă pentru posturi, perioade și trend</small></h2>
   <pre id="joblog" aria-live="polite" aria-label="Jurnal live al pieselor care se adauga" hidden></pre>
   <div id="songs"></div>
-  <p class="legend">Cifra din colț: difuzări în ultimele 2 ore. Linia de sub titlu: ultimele 2 ore, fiecare semn auriu e o difuzare.</p>
+  <p class="legend">Cifra din colț: difuzări în ultimele 24 de ore, aurie când piesa s-a auzit în ultimele 2 ore. Linia de sub titlu: ultimele 2 ore, fiecare semn auriu e o difuzare.</p>
 </section>
 </div>
 <div class="view" data-view="studio" hidden>
@@ -830,7 +830,7 @@ function renderGrid(s, per) {
     $("songs").innerHTML = s.songs.map(x => `
       <div class="tile" data-id="${x.id}" role="button" tabindex="0" aria-label="${esc(x.title)} de ${esc(x.artist)}: deschide statisticile">
         <img class="cover" src="${cover(x)}" alt="" loading="lazy">
-        <span class="count num" aria-label="difuzări în ultimele 2 ore">0</span>
+        <span class="count num" aria-label="difuzări în ultimele 24 de ore">0</span>
         <div class="info"><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)}</div><div class="scan" aria-live="polite"></div>
           <div class="d num" data-yt="${esc(x.yt || "")}">${x.yt ? details(x.yt) : ""}</div><div class="lane"></div>
           <div style="display:flex; gap:6px">${x.yt ? `<button class="btn st-btn" data-studio="${esc(x.yt)}">Studio</button><button class="btn quiet st-btn" data-fani="${esc(x.yt)}">Fani</button>` : ""}
@@ -845,7 +845,8 @@ function renderGrid(s, per) {
   s.songs.forEach(x => {
     const t = document.querySelector(`.tile[data-id="${x.id}"]`); if (!t) return;
     const ds = per[x.id] || [];
-    const c = t.querySelector(".count"); c.textContent = ds.length; c.classList.toggle("hit", ds.length > 0);
+    // cifra = ultimele 24 h (ca "24 h" din fereastra piesei); aurie daca piesa s-a auzit in ultimele 2 ore
+    const c = t.querySelector(".count"); c.textContent = x.plays_24h ?? ds.length; c.classList.toggle("hit", ds.length > 0);
     t.querySelector(".scan").textContent = scanText(x, ds, s);
     t.querySelector(".lane").innerHTML = ds.map(d => `<span class="mark" data-k="${esc(key(d))}" style="left:${(100 * (1 - (s.now - d.ts) / WINDOW)).toFixed(2)}%" title="${esc(nm(d.station))} la ${hhmm(d.ts)}"></span>`).join("");
     t.classList.toggle("sel", !!cur && cur.id === x.id);

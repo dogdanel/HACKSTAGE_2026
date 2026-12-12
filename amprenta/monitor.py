@@ -183,9 +183,11 @@ def state():
     for s in songs:   # id-ul clipului YouTube, pentru imaginea piesei
         m = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", s.pop("source") or "")
         s["yt"] = m.group(1) if m else None
+    day = dict(c.execute("SELECT song_id, count(*) FROM detections WHERE ts > ? GROUP BY song_id", (time.time() - 86400,)))
     for s in songs:
         s["plays"], s["stations"] = c.execute(
             "SELECT count(*), count(DISTINCT station) FROM detections WHERE song_id=?", (s["id"],)).fetchone()
+        s["plays_24h"] = day.get(s["id"], 0)   # cifra din coltul piesei, ca "24 h" din fereastra piesei
     det = [dict(zip(("ts", "station", "song_id", "score", "offset_s"), r))
            for r in c.execute("SELECT * FROM detections WHERE ts > ? ORDER BY ts DESC LIMIT 500", (time.time() - 7200,))]
     sts = [dict(zip(("name", "url", "ts", "ok", "note"), r))
@@ -391,8 +393,58 @@ def guess_artist_title(info):
     return (info.get("uploader") or info.get("channel") or "").removesuffix(" - Topic").strip(), title
 
 
-@functools.lru_cache(maxsize=256)  # detaliile se cer la fiecare incarcare a paginii; erorile nu se tin minte
+YT_TTL, YT_ERR_TTL = 600, 300   # cifrele (vizualizari, like-uri) se reimprospateaza la 10 min; o eroare se tine minte 5 min
+YT_CACHE = {}                    # url -> (cand, detalii sau exceptia); pagina cere detaliile la fiecare incarcare
+YT_LOCK = threading.Lock()
+
+
 def yt_info(url):
+    """Detaliile clipului, din cache daca sunt mai noi de 10 min. Cu YT_API_KEY: YouTube Data API (merge si de pe
+    server, unde yt-dlp e blocat cu "Sign in to confirm you're not a bot"), dar fara "cele mai redate" (heatmap)."""
+    with YT_LOCK:
+        t, d = YT_CACHE.get(url, (0, None))
+    if time.time() - t < (YT_ERR_TTL if isinstance(d, Exception) else YT_TTL):
+        if isinstance(d, Exception):
+            raise d
+        return d
+    vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url)
+    try:
+        d = yt_api_info(vid.group(1), os.environ["YT_API_KEY"]) if vid and os.environ.get("YT_API_KEY") else yt_dlp_info(url)
+    except Exception as e:   # video privat, sters, retea, YouTube blocheaza serverul
+        d = e
+    with YT_LOCK:
+        YT_CACHE[url] = (time.time(), d)
+    if isinstance(d, Exception):
+        raise d
+    return d
+
+
+def iso_seconds(text):
+    """Durata din YouTube Data API ('PT2M50S', 'PT1H2M', 'P0D') -> secunde."""
+    m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", text or "")
+    if not m:
+        return None
+    d, h, mi, se = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + se
+
+
+def yt_api_info(vid, key):
+    """Aceleasi campuri ca yt_dlp_info, din YouTube Data API v3 (1 unitate din cele 10.000 gratuite pe zi)."""
+    q = urlencode({"part": "snippet,statistics,contentDetails", "id": vid, "key": key})
+    with urllib.request.urlopen("https://www.googleapis.com/youtube/v3/videos?" + q, timeout=15) as r:
+        items = json.load(r).get("items") or []
+    if not items:
+        raise RuntimeError("clipul nu exista sau e privat")
+    sn, st, cd = items[0]["snippet"], items[0].get("statistics", {}), items[0].get("contentDetails", {})
+    num = lambda k: int(st[k]) if st.get(k, "").isdigit() else None   # like-urile ascunse lipsesc
+    artist, title = guess_artist_title({"title": sn.get("title", ""), "channel": sn.get("channelTitle", "")})
+    return {"artist": artist[:120], "title": title[:120], "channel": sn.get("channelTitle"),
+            "views": num("viewCount"), "likes": num("likeCount"), "comments": num("commentCount"),
+            "uploaded": (sn.get("publishedAt") or "")[:10].replace("-", "") or None,
+            "duration": iso_seconds(cd.get("duration")), "id": vid, "full_title": sn.get("title"), "heatmap": []}
+
+
+def yt_dlp_info(url):
     import yt_dlp
     opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "skip_download": True}
     with yt_dlp.YoutubeDL(opts) as y:
@@ -406,19 +458,20 @@ def yt_info(url):
             "heatmap": [[h["start_time"], h["end_time"], round(h["value"], 3)] for h in info.get("heatmap") or []]}
 
 
-VIDEO_CACHE = {}   # id -> (cand, date): tabloul de bord cere des, YouTube raspunde greu cat asculta monitorul
-
-
 def video_stats(vid):
-    t, d = VIDEO_CACHE.get(vid, (0, None))
-    if time.time() - t > 600:
-        pause("video", True)
-        try:
-            d = yt_info("https://www.youtube.com/watch?v=" + vid)
-        finally:
-            pause("video", False)
-        VIDEO_CACHE[vid] = (time.time(), d)
-    return d
+    """Tabloul de bord: ca yt_info, dar cu yt-dlp monitorul ia o pauza (reteaua e plina de posturi)."""
+    url = "https://www.youtube.com/watch?v=" + vid
+    if os.environ.get("YT_API_KEY"):
+        return yt_info(url)
+    with YT_LOCK:
+        cached = time.time() - YT_CACHE.get(url, (0, None))[0] < YT_TTL
+    if cached:
+        return yt_info(url)
+    pause("video", True)
+    try:
+        return yt_info(url)
+    finally:
+        pause("video", False)
 
 
 AUDIO_EXT = (".mp3", ".wav", ".m4a", ".flac", ".ogg")

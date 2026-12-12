@@ -33,6 +33,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     rows = fp.db().execute("SELECT station, COUNT(*) FROM detections GROUP BY station").fetchall()
     assert rows == [("Romexpo · Live", 1)], rows
     assert monitor.station_loc("Romexpo · Live") == (44.4767, 26.0712)
+    # cifra din coltul piesei = difuzarile din ultimele 24 h, aceeasi ca "24 h" din fereastra piesei
+    song = monitor.state()["songs"][0]
+    assert song["plays_24h"] == 1 == monitor.song_stats(song["id"], time.time() - 86400, time.time() + 1)["total"], song
     # liniste in sala: raspuns normal "nicio piesa", nu eroare
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=d=12:a=0.05", "-ar", "44100", clip], check=True)
     r = post("abc123")
