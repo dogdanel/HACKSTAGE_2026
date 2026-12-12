@@ -6,6 +6,7 @@ Needs: pip install yt-dlp   (comments are read the same way the YouTube page sho
 """
 import re
 import sys
+import time
 import unicodedata
 
 MAX_COMMENTS = 500  # shortcut: top 500 comments (~45s); raise it for a full pass on big videos
@@ -59,9 +60,16 @@ def timestamps(text, duration):
 def fetch(url):
     import yt_dlp
     opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "skip_download": True, "getcomments": True,
+            "js_runtimes": {"deno": {}, "node": {}}, "no_color": True,
             "extractor_args": {"youtube": {"max_comments": [str(MAX_COMMENTS)], "comment_sort": ["top"]}}}
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        return ydl.extract_info(url, download=False)
+    for attempt in range(3):   # YouTube da uneori 403 pe pagina de comentarii; la a doua incercare de obicei merge
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                return ydl.extract_info(url, download=False)
+        except yt_dlp.utils.DownloadError as e:
+            if "403" not in str(e) or attempt == 2:
+                raise
+            time.sleep(3 * (attempt + 1))
 
 
 def analyze_info(info, bucket=5):

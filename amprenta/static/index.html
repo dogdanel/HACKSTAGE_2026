@@ -79,7 +79,8 @@ h2 small { font:400 13px/1.3 var(--body); color:var(--faint); }
 .tile .scan { color:var(--gold); font-size:12px; margin-top:4px; }
 .tile .scan:empty { display:none; }
 .demo-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; margin-top:26px; }
-#demo select { height:40px; padding:0 12px; border:0; background:var(--raised); color:var(--text); font:inherit; font-size:14px; }
+#demo .seg label { display:flex; gap:8px; align-items:center; max-width:100%; min-width:0; }
+#demo select { max-width:100%; min-width:0; flex:1; height:40px; padding:0 12px; border:0; background:var(--raised); color:var(--text); font:inherit; font-size:14px; }
 #demo-plays li { grid-template-columns:110px minmax(0,1fr) 70px; }
 @media (max-width:900px) { .demo-grid { grid-template-columns:1fr; } }
 #toasts { position:fixed; right:16px; bottom:16px; z-index:7; display:grid; gap:6px; }
@@ -107,7 +108,7 @@ a.btn { display:inline-flex; align-items:center; text-decoration:none; }
 .chip.hit { color:#191919; background:var(--gold-fill); }
 .chip.hit i { background:#191919; }
 .chip.tv { font-weight:700; }
-.filters { display:flex; gap:6px; margin-bottom:14px; }
+.filters { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
 
 /* panoul piesei */
 .scrim { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:5; }
@@ -167,9 +168,6 @@ textarea { display:block; width:100%; min-height:110px; margin-top:6px; padding:
 .st-extra summary { cursor:pointer; color:var(--text); }
 .st-extra .two { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap); margin-top:10px; }
 @media (max-width:900px) { .st-extra .two { grid-template-columns:1fr; } }
-#st-caps { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:var(--gap); margin-top:18px; }
-#st-caps div { background:var(--surface); padding:14px; white-space:pre-wrap; }
-#st-caps b { display:block; color:var(--gold); margin-bottom:6px; }
 input { display:block; width:100%; height:42px; margin-top:6px; padding:0 14px; border:0; background:var(--raised); color:var(--text); font:inherit; }
 input::placeholder { color:var(--faint); }
 .actions { display:flex; justify-content:flex-end; gap:6px; margin-top:20px; }
@@ -182,8 +180,50 @@ input::placeholder { color:var(--faint); }
 .block { padding:56px var(--edge) 0; }
 .studio-form select { display:block; width:100%; height:42px; margin-top:6px; padding:0 10px; border:0; background:var(--raised); color:var(--text); font:inherit; }
 #st-moments { color:var(--muted); margin-top:6px; }
-.studio-form { display:grid; grid-template-columns:minmax(0,1fr) 140px 150px auto; gap:6px; align-items:end; max-width:900px; }
+#st-teaser { margin-top:22px; }
+#st-teaser h3 { margin:0 0 6px; }
+#st-teaser .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+#st-teaser video { width:min(100%, 360px); display:block; margin-top:14px; }
+.studio-form { display:grid; grid-template-columns:minmax(0,1fr) 140px 150px 130px auto; gap:6px; align-items:end; max-width:900px; }
 .studio-form label { margin:0; }
+.rel-form { grid-template-columns:minmax(0,1fr) 170px 130px auto; }
+.fp-form { grid-template-columns:minmax(0,1fr) auto; }
+.rel { background:var(--surface); padding:20px; margin-top:18px; }
+.rel header { display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+.rel h3 { margin:0; font-size:20px; }
+.rel header small { color:var(--muted); }
+.rel header .btn { margin-left:auto; }
+.rel progress, .fp-bar { width:100%; height:8px; accent-color:var(--gold-fill); margin:12px 0 4px; }
+.rel .link { color:var(--muted); font-size:14px; margin:8px 0; overflow-wrap:anywhere; }
+.rel .link a { color:var(--gold); }
+.rel .al { margin:8px 0; padding:8px 12px; background:var(--raised); font-size:14px; }
+.rel .al.red { box-shadow:inset 3px 0 var(--negative); }
+.rel .al.warn { box-shadow:inset 3px 0 var(--gold); }
+.rel .cols { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap); margin-top:14px; }
+@media (max-width:900px) { .rel .cols, .rel-form, .fp-form { grid-template-columns:1fr; } }
+.rel h4 { margin:0 0 8px; font-size:14px; color:var(--muted); font-weight:500; }
+.task { display:grid; grid-template-columns:auto 88px 1fr; gap:10px; align-items:start; padding:7px 0; border-top:1px solid var(--rule); font-size:14px; cursor:pointer; color:var(--text); margin:0; }
+.task input { width:18px; height:18px; margin:1px 0 0; accent-color:var(--gold-fill); }
+.task .due { color:var(--muted); }
+.task.done span { color:var(--faint); text-decoration:line-through; }
+.task.overdue .due { color:var(--negative); }
+.task.due_soon .due { color:var(--gold); }
+.rel details { border-top:1px solid var(--rule); padding:8px 0; }
+.rel summary { cursor:pointer; font-size:14px; }
+.rel details label { margin:8px 0 0; }
+.rel details label.ck { display:flex; gap:8px; align-items:center; }
+.rel details label.ck input { width:18px; height:18px; margin:0; accent-color:var(--gold-fill); }
+.rel details select { display:block; width:100%; height:42px; margin-top:6px; padding:0 10px; border:0; background:var(--raised); color:var(--text); font:inherit; }
+.rel .req::after { content:" *"; color:var(--gold); }
+#fp-out .kpis3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:var(--gap); margin-top:14px; }
+#fp-out .kpis3 div { background:var(--surface); padding:14px; }
+#fp-out .kpis3 b { display:block; font-size:28px; }
+#fp-out h3 { margin:22px 0 8px; }
+.mom { display:grid; grid-template-columns:110px 1fr; gap:12px; padding:10px 0; border-top:1px solid var(--rule); font-size:14px; }
+.mom .bar { display:flex; height:8px; background:var(--raised); margin:4px 0 6px; }
+.mom .bar i { background:var(--gold-fill); } .mom .bar u { background:var(--negative); }
+.mom q, #fp-out li { color:var(--muted); }
+#fp-out ul { padding-left:18px; } #fp-out li { margin:6px 0; }
 #st-msg { color:var(--muted); margin-top:14px; }
 #st-prog { position:relative; margin-top:16px; padding:14px 14px 14px 52px; background:var(--surface); }
 #st-prog .spin { top:50%; margin-top:-12px; }
@@ -209,10 +249,83 @@ input::placeholder { color:var(--faint); }
   .live span { display:none; }
 }
 @media (prefers-reduced-motion: reduce) { .tile img.cover, .btn { transition:none; } .spin { animation:none; } }
+
+/* tablou de bord: bara laterala + vederi, ca in YouTube Studio */
+.menu { width:40px; height:40px; margin-left:-8px; display:grid; place-items:center; border:0; background:none; color:var(--muted); cursor:pointer; border-radius:50%; }
+.menu:hover { background:var(--surface); color:var(--text); }
+.menu svg { width:22px; height:22px; }
+.top { border-bottom:1px solid var(--rule); }
+.app { display:grid; grid-template-columns:240px minmax(0,1fr); }
+.app.mini { grid-template-columns:72px minmax(0,1fr); }
+.side { position:sticky; top:72px; height:calc(100vh - 72px); overflow:auto; border-right:1px solid var(--rule); padding:12px 0; display:flex; flex-direction:column; }
+.side a { display:flex; align-items:center; gap:18px; height:48px; padding:0 22px; color:var(--muted); text-decoration:none; font-size:15px; border-left:3px solid transparent; }
+.side a:hover { background:var(--surface); color:var(--text); }
+.side a[aria-current="page"] { background:var(--surface); color:var(--text); border-left-color:var(--gold); font-weight:600; }
+.side a[aria-current="page"] svg { color:var(--gold); }
+.side svg { width:22px; height:22px; flex:none; }
+.side .cnt { margin-left:auto; font-weight:500; font-size:12px; color:var(--faint); }
+.app.mini .side a { justify-content:center; padding:0; }
+.app.mini .side .lbl, .app.mini .side .cnt { display:none; }
+main { min-width:0; padding-bottom:64px; }
+main h1 { font:700 clamp(26px, 2.4vw, 32px)/1.2 var(--display); text-transform:none; letter-spacing:0; margin-bottom:14px; }
+main .hero { padding-top:32px; grid-template-columns:minmax(0,1fr); gap:22px; }
+main .kpis { grid-template-columns:repeat(3, minmax(0,1fr)) minmax(260px, 1.2fr); gap:var(--gap); align-items:stretch; }
+main .kpis .exp { background:var(--surface); padding:16px 18px; margin:0; }
+@media (max-width:900px) { main .kpis { grid-template-columns:repeat(3, minmax(0,1fr)); } main .kpis .exp { grid-column:1 / -1; } }
+main .kpi { background:var(--surface); padding:18px 18px 16px; }
+main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
+.lower.solo { grid-template-columns:minmax(0,1fr); }
+/* tablou de bord: stanga ultimul videoclip, dreapta datele generale */
+.dash { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr); gap:var(--gap); padding:0 var(--edge); align-items:start; }
+.dash-r { display:grid; gap:var(--gap); min-width:0; }
+.card { background:var(--surface); padding:20px; min-width:0; }
+.card h2 { font-size:clamp(20px, 1.8vw, 26px); }
+.card .kpis { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.card .kpi, .card .kpis .exp { background:var(--raised); }
+.card .kpis .exp { grid-column:1 / -1; }
+.card#feed ol { max-height:360px; }
+.lv-head { display:grid; grid-template-columns:180px minmax(0,1fr); gap:16px; color:inherit; text-decoration:none; margin-bottom:16px; }
+.lv-head img, .cap img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:var(--raised); }
+.lv-head b { display:block; font:700 17px/1.3 var(--display); }
+.lv-head:hover b { color:var(--gold); }
+.lv-head small, .cap small { display:block; color:var(--muted); font-size:13px; margin-top:4px; }
+.lv-kpis { margin-bottom:8px; }
+.lv-per { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.lv-per select { height:34px; padding:0 10px; border:0; background:var(--raised); color:var(--text); font:inherit; font-size:14px; }
+#lv-plays { margin-bottom:22px; }
+#lv-plays .ranks li { grid-template-columns:52px minmax(0,1fr) auto; gap:16px; }
+#lv-plays .ranks.long li { grid-template-columns:118px minmax(0,1fr) auto; }
+#lv-plays .ranks .n { font-size:14px; white-space:nowrap; }
+.heat { width:100%; height:150px; display:block; background:var(--raised); }
+.heat .hot { fill:var(--gold); }
+.heat-ax { display:flex; justify-content:space-between; color:var(--faint); font-size:12px; margin-top:4px; }
+#lv-peak { color:var(--muted); margin:14px 0 12px; }
+#lv-peak b { color:var(--gold); }
+#lv .row { display:flex; gap:8px; flex-wrap:wrap; }
+.cap { display:grid; grid-template-columns:130px minmax(0,1fr); gap:14px; }
+.cap.noimg { grid-template-columns:minmax(0,1fr); }
+.cap > div > b { display:block; font:700 15px/1.3 var(--display); text-transform:uppercase; }
+.cap small b { color:var(--text); font:inherit; text-transform:none; }
+@media (max-width:1100px) { .dash { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:640px) { .lv-head { grid-template-columns:minmax(0,1fr); } .lv-kpis, .card .kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media (max-width:1000px) { .app { grid-template-columns:72px minmax(0,1fr); } .side a { justify-content:center; padding:0; } .side .lbl, .side .cnt { display:none; } }
+@media (max-width:640px) {
+  .menu { display:none; }
+  .app, .app.mini { display:block; }
+  .side { position:fixed; z-index:6; top:auto; bottom:0; left:0; right:0; height:62px; flex-direction:row; padding:0; border:0; border-top:1px solid var(--rule); background:var(--ground); }
+  .side a, .app.mini .side a { flex:1; flex-direction:column; justify-content:center; gap:3px; height:auto; padding:0; font-size:11px; border-left:0; border-top:3px solid transparent; }
+  .side a[aria-current="page"] { border-top-color:var(--gold); }
+  .side .lbl, .app.mini .side .lbl { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; }
+  .top { gap:10px; } .live { display:none; } .acct { margin-left:auto; }
+  .top .btn { padding:0 12px; font-size:13px; }
+  .brand { font-size:0; gap:0; }  /* doar sigla, textul nu incape langa butoane */
+  main { padding-bottom:96px; }
+}
 </style>
 </head>
 <body>
 <header class="top">
+  <button class="menu" id="menu" aria-label="Restrânge bara laterală" aria-controls="app" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="brand">
     <svg viewBox="0 0 26 26" aria-hidden="true"><g stroke="#9a9a9a" stroke-width="1.2"><path d="M4 18 L10 7 M10 7 L15 15 M15 15 L22 5 M15 15 L20 21"/></g><g fill="#b7a985"><circle cx="4" cy="18" r="2.4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="15" r="2.4"/><circle cx="22" cy="5" r="2.4"/><circle cx="20" cy="21" r="2.4"/></g></svg>
     Amprenta
@@ -222,11 +335,47 @@ input::placeholder { color:var(--faint); }
   <button class="btn" id="add">Adaugă piesă</button>
 </header>
 
+<div class="app" id="app">
+<nav class="side" aria-label="Secțiuni">
+  <a href="#panou" data-nav="panou"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg><span class="lbl">Tablou de bord</span></a>
+  <a href="#piese" data-nav="piese"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="lbl">Piese</span><b class="cnt num" id="nav-songs"></b></a>
+  <a href="#studio" data-nav="studio"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="1"/><path d="M3 7l3-4h4L7 7M10 7l3-4h4l-3 4M17 7l3-4"/><path d="M10 11v6l5-3z"/></svg><span class="lbl">Studio de conținut</span></a>
+  <a href="#lansare" data-nav="lansare"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/></svg><span class="lbl">Lansare</span></a>
+  <a href="#fani" data-nav="fani"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/><path d="M12 15.5l-3-3a1.8 1.8 0 0 1 3-2 1.8 1.8 0 0 1 3 2z"/></svg><span class="lbl">Fani</span></a>
+  <a href="#posturi" data-nav="posturi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 6.4M7.8 14.2a6 6 0 0 1 0-6.4M19 5a10 10 0 0 1 0 12M5 17A10 10 0 0 1 5 5M12 13v8"/></svg><span class="lbl">Posturi</span></a>
+</nav>
+<main id="main">
+<div class="view" data-view="panou">
 <section class="hero" aria-labelledby="h1">
   <div>
-    <h1 id="h1">Piesele tale<br>la radio și TV</h1>
+    <h1 id="h1">Tablou de bord</h1>
     <p class="finding" id="finding">Aștept primele mostre de pe posturi.</p>
   </div>
+</section>
+
+<div class="dash">
+<section class="card" id="lv" aria-labelledby="h-lv">
+  <h2 id="h-lv">Ultimul videoclip <small id="lv-src"></small></h2>
+  <form class="studio-form fp-form" id="lv-form" style="margin-bottom:14px">
+    <label>Link YouTube<input name="url" placeholder="https://www.youtube.com/watch?v=… (gol = ultimul clip de pe canalul tău)" inputmode="url" autocomplete="off"></label>
+    <button class="btn">Arată datele</button>
+  </form>
+  <p class="legend" id="lv-msg">Citesc clipul de pe YouTube…</p>
+  <div id="lv-body" hidden>
+    <a id="lv-link" class="lv-head" target="_blank" rel="noopener"><img id="lv-img" alt=""><div><b id="lv-title"></b><small id="lv-date"></small></div></a>
+    <div class="p-kpis lv-kpis" id="lv-kpis"></div>
+    <h3 class="p-sec lv-per">Difuzări radio/TV <select id="lv-per" aria-label="Perioada difuzărilor"><option value="1">ultima oră</option><option value="6">ultimele 6 ore</option>
+      <option value="24" selected>ultima zi</option><option value="168">ultima săptămână</option><option value="720">ultima lună</option></select></h3>
+    <div id="lv-plays"></div>
+    <h3 class="p-sec">Zone fierbinți <small>unde dau oamenii replay (Cele mai redate, de pe YouTube)</small></h3>
+    <svg class="heat" id="lv-heat" viewBox="0 0 1000 140" preserveAspectRatio="none" role="img" aria-label="Cât de des e reascultată fiecare parte a clipului"></svg>
+    <div class="heat-ax num" id="lv-ax"></div>
+    <p id="lv-peak"></p>
+    <div class="row" id="lv-act"></div>
+  </div>
+</section>
+<aside class="dash-r">
+  <section class="card" aria-labelledby="h-gen"><h2 id="h-gen">Date generale</h2>
   <div class="kpis">
     <div class="kpi hit"><span class="num" id="k-plays">0</span><small>difuzări în ultimele 2 ore</small></div>
     <div class="kpi"><span class="num" id="k-st">0</span><small>posturi care răspund acum</small></div>
@@ -238,41 +387,15 @@ input::placeholder { color:var(--faint); }
       <select id="fisa-loc" aria-label="Locația"></select>
       <a class="btn" id="fisa-html" target="_blank" rel="noopener">Fișa de tipărit</a><a class="btn quiet" id="fisa-csv" download>Fișa CSV</a></div>
   </div>
-</section>
-
-<section class="block" aria-labelledby="h-studio">
-  <h2 id="h-studio">Studio de conținut <small>clipuri UGC din hook și din alte momente ale piesei</small></h2>
-  <form class="studio-form" id="st-form">
-    <label>Link YouTube<input name="url" required placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
-    <label>Refrenul începe la<input name="start" placeholder="opțional, ex. 1:43" autocomplete="off"></label>
-    <label>Momente din piesă<select name="momente"><option value="1">1 (doar hook)</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
-    <button class="btn" id="st-go">Generează</button>
-    <details class="st-extra"><summary>Versuri și postări (opțional: pentru carusel, versuri în clipuri și descrieri)</summary>
-      <div class="two">
-        <label>Versurile piesei<textarea name="lyrics" placeholder="Lasă gol și le caut singur pe LRCLIB. Merge și .lrc cu [01:23.45] pentru versuri sincronizate în clip."></textarea></label>
-        <label>3-5 postări vechi ale artistului, separate de o linie cu ---<textarea name="posts" placeholder="Din ele învăț vocea artistului pentru descrierile TikTok, Instagram și YouTube."></textarea></label>
-      </div>
-      <p style="margin:8px 0 0">Coperta caruselului o iau singur din thumbnail-ul clipului de pe YouTube.</p>
-    </details>
-  </form>
-  <p id="st-msg" role="status"></p>
-  <p id="st-moments"></p>
-  <div id="st-prog" aria-busy="true" hidden><span class="spin" aria-hidden="true"></span>
-    <div><b id="st-stage"></b> <span id="st-detail"></span></div>
-    <progress id="st-bar" max="100" aria-label="Progresul etapei curente"></progress>
-    <div class="steps" id="st-steps" aria-hidden="true"></div></div>
-  <pre id="st-log" hidden></pre>
-  <div id="st-caps"></div>
-  <div id="st-files"></div>
-</section>
-
-<section class="songs-wrap block" aria-labelledby="h-songs">
-  <h2 id="h-songs">Piese urmărite <small>Apasă pe o piesă pentru posturi, perioade și trend</small></h2>
-  <pre id="joblog" aria-live="polite" aria-label="Jurnal live al pieselor care se adauga" hidden></pre>
-  <div id="songs"></div>
-  <p class="legend">Cifra din colț: difuzări în ultimele 2 ore. Linia de sub titlu: ultimele 2 ore, fiecare semn auriu e o difuzare.</p>
-</section>
-
+  </section>
+  <section class="card" aria-labelledby="h-cap"><h2 id="h-cap">Ultima captură <small>radio / TV</small></h2><div id="cap"></div></section>
+  <section class="card" id="feed" aria-labelledby="h-feed">
+    <h2 id="h-feed">Difuzări găsite <small>cele mai noi sus</small></h2>
+    <ol aria-live="polite"></ol>
+    <p class="empty" id="feed-empty">Încă nicio difuzare. <b>Fiecare post de radio e ascultat 10 s la fiecare 30 s</b>, canalele TV continuu, iar mostra se compară cu amprentele pieselor.</p>
+  </section>
+</aside>
+</div>
 <section class="block" id="demo" aria-labelledby="h-demo" hidden>
   <h2 id="h-demo">Unde s-a auzit în ultima lună <small id="demo-range"></small></h2>
   <div class="seg"><label style="margin:0">Piesa <select id="demo-song" aria-label="Piesa pentru ultima lună"></select></label></div>
@@ -291,13 +414,77 @@ input::placeholder { color:var(--faint); }
   <h3 class="p-sec" style="margin-top:26px">Ultimele difuzări <small>cele mai noi sus</small></h3>
   <ol class="ranks" id="demo-plays"></ol>
 </section>
-
-<div class="lower">
-  <section id="feed" aria-labelledby="h-feed">
-    <h2 id="h-feed">Difuzări găsite <small>cele mai noi sus</small></h2>
-    <ol aria-live="polite"></ol>
-    <p class="empty" id="feed-empty">Încă nicio difuzare. <b>Fiecare post de radio e ascultat 10 s la fiecare 30 s</b>, canalele TV continuu, iar mostra se compară cu amprentele pieselor.</p>
+</div>
+<div class="view" data-view="piese" hidden>
+<section class="songs-wrap block" aria-labelledby="h-songs">
+  <h2 id="h-songs">Piese urmărite <small>Apasă pe o piesă pentru posturi, perioade și trend</small></h2>
+  <pre id="joblog" aria-live="polite" aria-label="Jurnal live al pieselor care se adauga" hidden></pre>
+  <div id="songs"></div>
+  <p class="legend">Cifra din colț: difuzări în ultimele 2 ore. Linia de sub titlu: ultimele 2 ore, fiecare semn auriu e o difuzare.</p>
+</section>
+</div>
+<div class="view" data-view="studio" hidden>
+<section class="block" aria-labelledby="h-studio">
+  <h2 id="h-studio">Studio de conținut <small>clipuri UGC din hook și din alte momente ale piesei</small></h2>
+  <form class="studio-form" id="st-form">
+    <label>Link YouTube<input name="url" placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
+    <label>Refrenul începe la<input name="start" placeholder="opțional, ex. 1:43" autocomplete="off"></label>
+    <label>Momente din piesă<select name="momente"><option value="1">1 (doar hook)</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
+    <label>Data lansării<input name="data" placeholder="ex. 05.03" maxlength="16" autocomplete="off"></label>
+    <button class="btn" id="st-go">Generează</button>
+    <details class="st-extra" id="st-up"><summary>Piesă nelansată: încarcă fișierul în loc de link (pentru teaser înainte de lansare)</summary>
+      <div class="two">
+        <label>Piesa (MP3, WAV, M4A, FLAC, OGG, max 40 MB; numește-o „Artist - Titlu”)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+        <label>Coperta (JPG sau PNG, max 10 MB)<input type="file" name="cover" accept=".jpg,.jpeg,.png"></label>
+      </div>
+      <p style="margin:8px 0 0">Fără clip video nu ies clipurile UGC; iese teaserul din copertă.</p>
+    </details>
+  </form>
+  <p id="st-msg" role="status"></p>
+  <p id="st-moments"></p>
+  <div id="st-prog" aria-busy="true" hidden><span class="spin" aria-hidden="true"></span>
+    <div><b id="st-stage"></b> <span id="st-detail"></span></div>
+    <progress id="st-bar" max="100" aria-label="Progresul etapei curente"></progress>
+    <div class="steps" id="st-steps" aria-hidden="true"></div></div>
+  <pre id="st-log" hidden></pre>
+  <section id="st-teaser" aria-labelledby="h-teaser" hidden>
+    <h3 id="h-teaser" class="p-sec">Teaser din copertă <small>hook-ul peste copertă, apoi cartonașul de final pe care îl editezi aici</small></h3>
+    <div id="st-editor"></div>
+    <div class="row"><button type="button" class="btn" id="st-export">Exportă teaserul</button>
+      <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="st-auto" checked style="width:auto;height:auto;margin:0"> Exportă singur după fiecare modificare</label>
+      <span id="st-tmsg" role="status"></span></div>
+    <video id="st-tvid" controls playsinline hidden></video>
   </section>
+  <div id="st-files"></div>
+</section>
+
+</div>
+<div class="view" data-view="lansare" hidden>
+<section class="block" aria-labelledby="h-rel">
+  <h2 id="h-rel">Lansare <small>calendar invers, checklist și smart link cu pre-save</small></h2>
+  <form class="studio-form rel-form" id="rel-new">
+    <label>Titlul piesei<input name="title" required maxlength="120" autocomplete="off"></label>
+    <label>Ziua lansării<input name="date" type="date" required style="color-scheme:dark"></label>
+    <label>Tip<select name="kind"><option value="single">Single</option><option value="ep">EP</option><option value="album">Album</option></select></label>
+    <button class="btn">Adaugă lansarea</button>
+  </form>
+  <p id="rel-msg" class="err" role="status"></p>
+  <div id="rel-list"></div>
+</section>
+</div>
+<div class="view" data-view="fani" hidden>
+<section class="block" aria-labelledby="h-fani">
+  <h2 id="h-fani">Fani <small>ce spun comentariile de pe YouTube, pe momente din piesă</small></h2>
+  <form class="studio-form fp-form" id="fp-form">
+    <label>Link YouTube<input name="url" required placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
+    <button class="btn" id="fp-go">Analizează</button>
+  </form>
+  <p id="fp-msg" role="status"></p>
+  <div id="fp-out"></div>
+</section>
+</div>
+<div class="view" data-view="posturi" hidden>
+<div class="lower solo">
   <section id="stations" aria-labelledby="h-st">
     <h2 id="h-st">Posturi ascultate <small id="st-sum"></small></h2>
     <div class="filters" id="filters" role="group" aria-label="Ce posturi arăt">
@@ -306,6 +493,14 @@ input::placeholder { color:var(--faint); }
     <div class="chips" id="chips"></div>
   </section>
 </div>
+</div>
+</main>
+</div>
+
+
+
+
+
 
 <div id="toasts" role="status" aria-live="polite"></div>
 <div class="scrim" id="scrim" hidden></div>
@@ -454,7 +649,7 @@ function renderGrid(s, per) {
         <span class="count num" aria-label="difuzări în ultimele 2 ore">0</span>
         <div class="info"><div class="t">${esc(x.title)}</div><div class="a">${esc(x.artist)}</div><div class="scan" aria-live="polite"></div>
           <div class="d num" data-yt="${esc(x.yt || "")}">${x.yt ? details(x.yt) : ""}</div><div class="lane"></div>
-          <div style="display:flex; gap:6px">${x.yt ? `<button class="btn st-btn" data-studio="${esc(x.yt)}">Studio</button>` : ""}
+          <div style="display:flex; gap:6px">${x.yt ? `<button class="btn st-btn" data-studio="${esc(x.yt)}">Studio</button><button class="btn quiet st-btn" data-fani="${esc(x.yt)}">Fani</button>` : ""}
           <button class="btn quiet st-btn" data-del="${x.id}" aria-label="Șterge ${esc(x.title)}">Șterge</button></div></div>
       </div>`).join("") + s.jobs.map(j => j.status.startsWith("esuat")
         ? `<div class="tile pending failed"><div class="t">${esc(j.title)}</div><div class="a">${esc("Nu am putut amprenta: " + j.status.slice(7))}</div></div>`
@@ -511,10 +706,17 @@ function render(s) {
   $("finding").innerHTML = last
     ? `Ultima: <b>${esc((byId[last.song_id] || {}).title || "")}</b> pe <b>${esc(nm(last.station))}</b> la ${hhmm(last.ts)}. ${det.length === 1 ? "O difuzare" : det.length + " difuzări"} pe ${plural(new Set(det.map(d => d.station)).size, "un post", "posturi")} în ultimele 2 ore.`
     : s.stations.length ? `Nicio piesă de-a noastră pe ${ok.length} posturi ascultate în ultimele 2 ore.` : "Aștept primele mostre de pe posturi.";
+  const lx = last && byId[last.song_id];
+  $("cap").innerHTML = last ? `<div class="cap${lx && lx.yt ? "" : " noimg"}">${lx && lx.yt ? `<img src="https://i.ytimg.com/vi/${esc(lx.yt)}/mqdefault.jpg" alt="">` : ""}
+      <div><b>${esc(lx ? lx.title : "piesă ștearsă")}</b><small>${esc(lx ? lx.artist : "")}</small>
+      <small>pe <b>${esc(nm(last.station))}</b>, la ${hhmm(last.ts)} (acum ${Math.max(1, Math.round((s.now - last.ts) / 60))} min)</small>
+      <small>prinsă la ${mss(last.offset_s)} din ${mss(lx ? lx.seconds : 0)}</small></div></div>`
+    : `<p class="legend">Nicio difuzare în ultimele 2 ore.</p>`;
+  maybeLatest();
   $("k-plays").textContent = det.length;
   $("k-st").textContent = ok.length;
   setLocs(s.stations);
-  $("k-songs").textContent = s.songs.length;
+  $("k-songs").textContent = s.songs.length; $("nav-songs").textContent = s.songs.length || "";
   $("live").classList.toggle("on", ok.length > 0);
   $("live-t").textContent = ok.length ? `Ascult ${ok.length} posturi de radio și TV` : "Pornesc monitorul…";
 
@@ -643,10 +845,12 @@ addEventListener("keydown", e => { if (e.key === "Escape" && cur) closePanel(); 
 $("songs").addEventListener("click", e => {
   const del = e.target.closest("[data-del]");
   if (del) { deleteSong(songsById[del.dataset.del]); return; }
+  const fa = e.target.closest("[data-fani]");
+  if (fa) { $("fp-form").url.value = "https://www.youtube.com/watch?v=" + fa.dataset.fani; location.hash = "#fani"; $("fp-form").requestSubmit(); return; }
   const b = e.target.closest("[data-studio]");
   if (b) {  // butonul Studio de pe piesa: face reel-ul din videoclipul ei
-    $("st-form").url.value = "https://www.youtube.com/watch?v=" + b.dataset.studio; $("st-form").start.value = ""; $("st-form").lyrics.value = ""; $("st-form").posts.value = "";  // versurile altei piese nu au ce cauta aici
-    $("st-form").requestSubmit(); $("h-studio").scrollIntoView({behavior: calm ? "auto" : "smooth"});
+    $("st-form").url.value = "https://www.youtube.com/watch?v=" + b.dataset.studio; $("st-form").start.value = ""; $("st-form").audio.value = ""; $("st-form").cover.value = "";  // fisierele altei piese nu au ce cauta aici
+    $("st-form").requestSubmit(); location.hash = "#studio";
     return;
   }
   const r = e.target.closest(".tile[data-id]"); if (r) openPanel(songsById[r.dataset.id]);
@@ -667,11 +871,109 @@ $("p-day").onchange = e => {
 };
 setInterval(() => loadPanel(false), 5000);
 
+// Tablou de bord: ultimul videoclip (de pe canalul tau sau, fara login, piesa demo „Absența Ta”) cu zonele de replay
+let meData = null, lvStarted = false;
+function maybeLatest() {
+  if (lvStarted || !meData || !lastState) return;  // astept si contul, si lista de piese
+  lvStarted = true;
+  const mine = meData.logged_in && (meData.videos || [])[0];
+  const songs = lastState.songs.filter(x => x.yt), demo = songs.find(x => /absen/i.test(x.title)) || songs[0];
+  const pick = ytId(localStorage.lvUrl || "");  // linkul ales de tine are prioritate fata de canal
+  const vid = pick || (mine ? mine.id : demo && demo.yt);
+  $("lv-src").textContent = pick ? "linkul ales de tine" : mine ? "de pe canalul tău" : demo ? "demo: " + demo.title : "";
+  $("lv-form").url.value = localStorage.lvUrl || "";
+  if (!vid) { $("lv-msg").textContent = "Conectează-te cu Google sau urmărește o piesă cu link YouTube."; return; }
+  loadLatest(vid);
+}
+const ytId = u => (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
+$("lv-form").onsubmit = e => {
+  e.preventDefault();
+  const u = $("lv-form").url.value.trim();
+  if (u && !ytId(u)) { $("lv-msg").hidden = false; $("lv-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…"; return; }
+  localStorage.lvUrl = u;
+  if (lastState && meData) { lvStarted = false; maybeLatest(); }
+};
+async function loadLatest(vid) {
+  $("lv-msg").hidden = false; $("lv-msg").textContent = "Citesc clipul de pe YouTube…"; $("lv-body").hidden = true;
+  const r = await fetch("/api/video?id=" + encodeURIComponent(vid)).catch(() => null);
+  const d = r && await r.json().catch(() => null);
+  if (!r || !r.ok || !d) { $("lv-msg").textContent = "Nu am putut citi clipul: " + ((d && d.error) || "serverul nu răspunde"); return; }
+  $("lv-msg").hidden = true; $("lv-body").hidden = false;
+  $("lv-link").href = "https://www.youtube.com/watch?v=" + vid;
+  $("lv-img").src = `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`;
+  $("lv-title").textContent = d.full_title || d.title;
+  const u = d.uploaded, up = u ? new Date(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`) : null;
+  const days = up ? Math.max(1, Math.floor((Date.now() - up) / 864e5)) : null;
+  $("lv-date").textContent = (up ? `publicat pe ${up.toLocaleDateString("ro-RO")}, acum ${days} zile` : "") + (d.duration ? ` · ${mss(d.duration)}` : "");
+  const n = v => v == null ? "–" : Number(v).toLocaleString("ro-RO");
+  const song = lastState.songs.find(x => x.yt === vid);
+  $("lv-kpis").innerHTML = [[n(d.views), "vizualizări"], [n(d.likes), "aprecieri"], [n(d.comments), "comentarii"],
+    [d.views && d.likes != null ? (100 * d.likes / d.views).toFixed(1) + "%" : "–", "aprecieri la 100 de vizualizări"],
+    [d.views && days ? n(Math.round(d.views / days)) : "–", "vizualizări pe zi, în medie"],
+    [d.duration ? mss(d.duration) : "–", "durata"]]
+    .map(([v, l]) => `<div><b class="num">${v}</b><small>${l}</small></div>`).join("");
+  lvSong = song || null; lvPlays();
+  drawHeat(d, vid);
+}
+let lvSong = null;
+async function lvPlays() {
+  const el = $("lv-plays");
+  if (!lvSong) { el.innerHTML = `<p class="legend">Clipul nu e printre piesele urmărite. Adaugă-l la Piese ca să-i număr difuzările la radio și TV.</p>`; return; }
+  const h = +$("lv-per").value, to = Date.now() / 1000;
+  const st = await fetch(`/api/song?id=${lvSong.id}&from=${to - h * 3600}&to=${to}`, {cache: "no-store"}).then(r => r.json()).catch(() => null);
+  if (!st) return;
+  const when = t => new Date(t * 1000).toLocaleString("ro-RO", h > 24 ? {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"} : {hour: "2-digit", minute: "2-digit"});
+  el.innerHTML = `<div class="p-kpis"><div><b class="num">${st.total}</b><small>difuzări</small></div><div><b class="num">${st.stations.length}</b><small>posturi</small></div>
+      <div><b class="num">${st.change_pct == null ? "–" : (st.change_pct > 0 ? "+" : "") + st.change_pct + "%"}</b><small>față de perioada de dinainte</small></div></div>
+    <ol class="ranks${h > 24 ? " long" : ""}">${st.plays.slice(0, 6).map(p => `<li><span class="r num">${when(p.ts)}</span><div class="nm">${esc(nm(p.station))}</div><span class="n num">la ${mss(p.offset_s)}</span></li>`).join("")
+      || `<li><span></span><div class="empty">Nicio difuzare în perioada asta.</div></li>`}</ol>`;
+}
+$("lv-per").onchange = lvPlays;
+setInterval(() => { if (lvSong && !$("lv-body").hidden) lvPlays(); }, 30000);
+function drawHeat(d, vid) {
+  const h = d.heatmap || [], dur = d.duration || (h.length ? h[h.length - 1][1] : 0), svg = $("lv-heat");
+  if (!h.length || !dur) {
+    svg.innerHTML = ""; $("lv-ax").innerHTML = ""; $("lv-act").innerHTML = "";
+    $("lv-peak").textContent = "YouTube nu arată încă „Cele mai redate” pentru clipul ăsta: apare după destule vizualizări.";
+    return;
+  }
+  const X = t => +(1000 * t / dur).toFixed(1), Y = v => +(146 - v * 134).toFixed(1);
+  const pts = [[0, Y(h[0][2])], ...h.map(([a, b, v]) => [X((a + b) / 2), Y(v)]), [1000, Y(h[h.length - 1][2])]];
+  const line = "M" + pts.map(p => p.join(",")).join(" L");
+  // varful: bucata cea mai reascultata, fara primele 3% (acolo urca oricum, toata lumea porneste clipul)
+  const ok = h.map((x, i) => i).filter(i => h[i][0] >= dur * .03);
+  const pk = (ok.length ? ok : h.map((x, i) => i)).reduce((m, i) => h[i][2] > h[m][2] ? i : m);
+  // zona: doar varful si vecinii aproape la fel de reascultati, maxim 10 s (cat un hook de clip scurt)
+  let i0 = pk, i1 = pk;
+  const near = i => h[i][2] >= h[pk][2] * .92, span = () => h[i1][1] - h[i0][0];
+  while (span() < 10) {
+    const l = i0 > 0 && near(i0 - 1), r = i1 < h.length - 1 && near(i1 + 1);
+    if (!l && !r) break;
+    if (r && (!l || h[i1 + 1][2] >= h[i0 - 1][2])) i1++; else i0--;
+  }
+  const a = h[i0][0], b = Math.min(h[i1][1], h[i0][0] + 10), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  svg.innerHTML = `<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="150" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e8c76a"/><stop offset=".6" stop-color="#a69467" stop-opacity=".45"/><stop offset="1" stop-color="#a69467" stop-opacity=".05"/></linearGradient>
+      <clipPath id="hc"><rect height="150" width="${still ? 1000 : 0}">${still ? "" : `<animate attributeName="width" from="0" to="1000" dur="1.8s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".16 1 .3 1"/>`}</rect></clipPath></defs>
+    <rect class="hot" x="${X(a)}" width="${X(b) - X(a)}" height="150" opacity=".22">${still ? "" : `<animate attributeName="opacity" values=".1;.35;.1" dur="2.4s" repeatCount="indefinite"/>`}<title>Cel mai reascultat: ${mss(a)}–${mss(b)}</title></rect>
+    <g clip-path="url(#hc)"><path d="${line} L1000,150 L0,150Z" fill="url(#hg)"/><path d="${line}" fill="none" stroke="#e8c76a" stroke-width="2" vector-effect="non-scaling-stroke"/></g>
+    ${still ? "" : `<line y2="150" stroke="#fdfdfd" stroke-opacity=".75" stroke-width="2" vector-effect="non-scaling-stroke"><animateTransform attributeName="transform" type="translate" from="${X(a)} 0" to="${X(b)} 0" dur="${Math.max(4, b - a).toFixed(1)}s" begin="1.8s" repeatCount="indefinite"/></line>`}`;
+  $("lv-ax").innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${mss(dur * f)}</span>`).join("");
+  $("lv-peak").innerHTML = `Cel mai reascultat moment: <b class="num">${mss(a)}–${mss(b)}</b>. Acolo dau oamenii înapoi: e hook-ul pentru clipuri.`;
+  $("lv-act").innerHTML = `<button class="btn" id="lv-studio">Fă clipuri din momentul ăsta</button><button class="btn quiet" id="lv-fani">Ce spun fanii</button>`;
+  $("lv-studio").onclick = () => {
+    const f = $("st-form");
+    f.reset(); f.url.value = "https://www.youtube.com/watch?v=" + vid; f.start.value = mss(a);
+    location.hash = "#studio"; f.requestSubmit();
+  };
+  $("lv-fani").onclick = () => { $("fp-form").url.value = "https://www.youtube.com/watch?v=" + vid; location.hash = "#fani"; $("fp-form").requestSubmit(); };
+}
+
 // cont Google: poza si numele canalului
 async function loadAccount() {
   const err = new URLSearchParams(location.search).get("error");
   let d = {};
   try { d = await (await fetch("/api/me", {cache: "no-store"})).json(); } catch {}
+  meData = d; maybeLatest();
   if (err || d.error) $("finding").textContent = err || `Nu am putut citi canalul: ${d.error}`;
   if (!d.logged_in) return;
   $("acct").innerHTML = (d.avatar ? `<img src="${esc(d.avatar)}" alt="">` : "")
@@ -692,9 +994,9 @@ function renderStudio(s) {
   lg.textContent = s.log.join("\n") || "Pornesc Studio…";
   if (atEnd) lg.scrollTop = lg.scrollHeight;  // urmareste finalul doar daca omul n-a derulat in sus
   showMoments(s);
-  // fara wav-uri (materie prima), Canvas (Spotify il vrea mut) si json; raman clipurile UGC, slide-urile si descrierile
-  showCaptions(s);
-  $("st-files").innerHTML = s.files.filter(f => !/\.(wav|json|md)$|^canvas\.mp4$/.test(f.name)).map(f => {
+  // fara wav-uri (materie prima), Canvas (Spotify il vrea mut) si json; raman clipurile UGC
+  showTeaser(s);
+  $("st-files").innerHTML = s.files.filter(f => !/\.(wav|json|md|png)$|^canvas\.mp4$|^teaser|^endcard|^slide_/.test(f.name)).map(f => {
     const u = esc(f.url), n = esc(fileLabel(f.name)), ext = f.name.split(".").pop().toLowerCase();
     const media = ext === "mp4" ? `<video src="${u}" controls preload="metadata"></video>`
       : ext === "wav" ? `<audio src="${u}" controls preload="none"></audio>`
@@ -708,19 +1010,46 @@ function renderStudio(s) {
 function fileLabel(n) {
   const k = (n.match(/_(\d+)\./) || [])[1];
   return n === "ugc.mp4" ? "Clip UGC · hook (refren)" : /^ugc_\d+\.mp4$/.test(n) ? `Clip UGC · momentul ${k}`
-    : /^slide_\d+\.jpg$/.test(n) ? `Carusel · slide ${n.match(/\d+/)[0]}` : n;
+    : n;
 }
-let capsFor = null;
-async function showCaptions(s) {  // descrieri.json scris de Studio din versuri + postari
-  const j = s.files.find(f => f.name === "descrieri.json");
-  if (!j) { $("st-caps").innerHTML = ""; capsFor = null; return; }
-  if (capsFor === j.url) return;
-  capsFor = j.url;
-  try {
-    const c = await (await fetch(j.url, {cache: "no-store"})).json();
-    $("st-caps").innerHTML = [["TikTok", c.tiktok], ["Instagram", c.instagram], ["YouTube", c.youtube], ["Hashtag-uri", (c.hashtags || []).join(" ")]]
-      .map(([k, v]) => `<div><b>${k}</b>${esc(v || "")}</div>`).join("");
-  } catch { $("st-caps").innerHTML = ""; }
+// teaser: editorul din studio/editor/endcard.js; ce se vede in editor e exact ce iese in teaser.mp4
+let teaserFor = null, editor = null;
+async function showTeaser(s) {
+  const has = n => s.files.find(f => f.name === n);
+  const ok = !s.running && has("teaser_base.mp4") && has("endcard.json");
+  $("st-teaser").hidden = !ok;
+  if (s.running) teaserFor = null;  // la o rulare noua (si pe aceeasi piesa) editorul se reface
+  if (!ok || teaserFor === s.dir) return;
+  teaserFor = s.dir;
+  const base = `/studio/${encodeURIComponent(s.dir)}/`, ed = await import("/studio-editor/endcard.js");
+  const card = await (await fetch(base + "endcard.json", {cache: "no-store"})).json();
+  const v = $("st-tvid"), t = has("teaser.mp4"), dir = s.dir;
+  let busy = false, again = false, timer = null;
+  async function exportNow() {   // un singur export odata; ce s-a schimbat intre timp se exporta imediat dupa
+    if (busy) { again = true; return; }
+    busy = true; $("st-export").disabled = true; $("st-tmsg").textContent = "Desenez cartonașul și montez teaserul…";
+    try {
+      const c = editor.getCard(), blob = await ed.renderPNG(c);
+      const png = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+      const r = await fetch("/api/teaser", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({dir, png, card: c})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || (r.status === 409 ? "Studio lucrează la altă piesă; încearcă după." : `eroare ${r.status}`));
+      v.src = j.url; v.hidden = false;
+      $("st-tmsg").innerHTML = `Gata: <a href="${esc(j.url)}" download="teaser.mp4">descarcă teaser.mp4</a>`;
+    } catch (e) { $("st-tmsg").textContent = "Nu am putut exporta: " + e.message; }
+    busy = false; $("st-export").disabled = false;
+    if (again) { again = false; exportNow(); }
+  }
+  const later = () => {   // dupa ce te opresti din editat 2,5 s
+    if (!$("st-auto").checked) return;
+    clearTimeout(timer); $("st-tmsg").textContent = "Modificat; exportez în câteva secunde…";
+    timer = setTimeout(exportNow, 2500);
+  };
+  editor = ed.mountEditor($("st-editor"), {background: base + "endcard_bg.jpg?t=" + Date.now(), card, onChange: later});
+  v.hidden = !t; if (t) v.src = t.url + "?t=" + Date.now();
+  $("st-tmsg").textContent = t ? "Teaser exportat mai devreme. Modifică finalul și se exportă din nou." : "";
+  if (!t && card.styled) later();   // cartonasul nou se aranjeaza singur (si declanseaza exportul); unul vechi fara teaser se exporta acum
+  $("st-export").onclick = () => { clearTimeout(timer); exportNow(); };
 }
 let momentsFor = null;
 async function showMoments(s) {  // unde incepe fiecare moment, din hook.json
@@ -735,7 +1064,7 @@ async function showMoments(s) {  // unde incepe fiecare moment, din hook.json
   } catch { $("st-moments").textContent = ""; }
 }
 // etapa curenta, dedusa din ce scrie studio/run.py: "descarc video: 45% ...", "hook: ...", "gata in ..."
-const ST_STEPS = ["Descarc piesa de pe YouTube", "Caut refrenul și momentele", "Generez clipurile UGC"];
+const ST_STEPS = ["Descarc piesa de pe YouTube", "Caut refrenul și momentele", "Generez clipurile UGC și teaserul"];
 function studioProgress(s) {
   const log = s.log.join("\n"), dl = [...log.matchAll(/descarc (video|audio): (\d+)%(.*)/g)].pop();
   const step = /\bhook: /.test(log) ? 2 : dl && dl[1] === "audio" && dl[2] === "100" ? 1 : 0;
@@ -751,9 +1080,15 @@ pollStudio();
 $("st-form").onsubmit = async e => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData($("st-form")));
+  const asUrl = f => f && f.size ? new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }) : "";
+  if (d.audio && d.audio.size) d.audio_name = d.audio.name;
+  else if (!d.url.trim()) { $("st-msg").textContent = "Pune un link YouTube sau încarcă piesa la „Piesă nelansată”."; return; }
+  $("st-msg").textContent = d.audio && d.audio.size ? "Încarc piesa…" : "";
+  [d.audio, d.cover] = await Promise.all([asUrl(d.audio), asUrl(d.cover)]);
   const r = await fetch("/api/studio", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d) }).catch(() => null);
   if (!r) $("st-msg").textContent = "Serverul nu răspunde.";
-  else if (r.status === 422) $("st-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…; refrenul ca 1:43 sau 103.";
+  else if (r.status === 422) $("st-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…; refrenul ca 1:43 sau 103; data lansării scurtă, ex. 05.03.";
+  else if (r.status === 400) $("st-msg").textContent = "Fișierul e prea mare sau nu e de tipul cerut (piesa max 40 MB, coperta JPG/PNG max 10 MB).";
   else if (r.status === 409) $("st-msg").textContent = "Studio lucrează deja la o piesă. Așteaptă să termine.";
   pollStudio();
 };
@@ -829,6 +1164,110 @@ form.onsubmit = async e => {
   } catch { $("err").textContent = "Serverul nu răspunde. Pornește-l cu python monitor.py."; }
   $("go").disabled = false;
 };
+// navigare ca in YouTube Studio: o singura vedere odata, aleasa din bara laterala (si pastrata in adresa, #piese etc.)
+const VIEWS = ["panou", "piese", "studio", "lansare", "fani", "posturi"];
+function showView() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "panou";
+  document.querySelectorAll(".view").forEach(el => el.hidden = el.dataset.view !== v);
+  document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (v === "panou" && window.renderDemo) renderDemo();
+  if (v === "lansare") loadReleases();  // graficul si harta se deseneaza corect doar cand sunt vizibile
+  scrollTo(0, 0);
+}
+// Lansare: planificatorul lui Bogdan (planner/); serverul valideaza si intoarce mesajele in romana
+const FLABEL = {distributor:"Distribuitor", distributor_status:"Stadiu la distribuitor", isrc:"ISRC", upc:"UPC / EAN", iswc:"ISWC", title:"Titlu",
+  featuring:"Featuring (separați cu virgulă)", composers:"Compozitori", lyricists:"Textieri", producers:"Producători", splits:"Split-uri (ex. Ana 50, Ion 50)",
+  explicit:"Conținut explicit", genre:"Gen", language:"Limbă", cover:"Copertă 3000×3000 (o măsor din fișier)", ucmr_ada:"Înregistrată la UCMR-ADA", credidam:"Înregistrată la CREDIDAM",
+  content_id:"YouTube Content ID", uncleared_samples:"Are sample-uri necurățate", artist:"Artist (dă adresa smart link-ului)", cover_url:"Link copertă (https)",
+  preview_url:"Link preview audio 15-30 s (https)", presave_spotify:"Link pre-save Spotify", spotify:"Link Spotify", youtube_music:"Link YouTube Music",
+  meta_pixel:"Meta Pixel ID", tiktok_pixel:"TikTok Pixel ID", google_analytics:"Google Analytics ID"};
+const FCHOICE = {distributor:["DistroKid","TuneCore","CD Baby","Believe","Altul"], distributor_status:["Uploaded","Delivered","Scheduled","Live"]};  // la fel ca in planner.py
+const FBOOL = ["explicit","ucmr_ada","credidam","content_id","uncleared_samples"], FNAMES = ["featuring","composers","lyricists","producers"];
+const openCats = new Set();
+function fieldInput(rid, f) {
+  const at = `data-rel="${rid}" data-key="${f.key}"`, v = f.value, req = f.required ? ' class="req"' : "";
+  if (FBOOL.includes(f.key)) return `<label class="ck"><input type="checkbox" ${at} ${v ? "checked" : ""}><span${req}>${FLABEL[f.key]}</span></label>`;
+  if (FCHOICE[f.key]) return `<label><span${req}>${FLABEL[f.key]}</span><select ${at}><option value="">—</option>${FCHOICE[f.key].map(o => `<option ${o === v ? "selected" : ""}>${o}</option>`).join("")}</select></label>`;
+  if (f.key === "cover") return `<label><span${req}>${FLABEL.cover}</span>${v ? ` <b>${v.width}×${v.height} ${esc(v.format)} ✓</b>` : ""}<input type="file" accept=".jpg,.jpeg,.png" ${at}></label>`;
+  const txt = v == null ? "" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? Object.entries(v).map(([k, n]) => `${k} ${n}`).join(", ") : v;
+  return `<label><span${req}>${FLABEL[f.key] || f.key}</span><input ${at} value="${esc(txt)}" autocomplete="off"></label>`;
+}
+function renderReleases(rs) {
+  $("rel-list").innerHTML = rs.length ? rs.map(r => {
+    const cats = [...new Set(r.checklist.map(f => f.category))];
+    const link = r.slug ? `<a href="/l/${esc(r.slug)}" target="_blank" rel="noopener">${esc(location.origin)}/l/${esc(r.slug)}</a> · ${{soon:"încă fără butoane", presave:"pre-save activ", live:"live"}[r.page.mode]} · ${r.stats.total_clicks} click-uri · ${r.stats.fans} fani înscriși`
+      : "Completează „Artist” la Smart link ca să primești adresa.";
+    return `<article class="rel">
+      <header><h3>${esc(r.title)}</h3><small>${esc(r.date)} · ${esc(r.kind)}</small><button class="btn quiet st-btn" data-reldel="${r.id}">Șterge</button></header>
+      <progress max="100" value="${r.progress}"></progress><small>${r.progress}% gata</small>
+      <p class="link">Smart link: ${link}</p>
+      ${r.alerts.map(a => `<p class="al ${a.level}">${esc(a.msg)}</p>`).join("")}
+      <p class="err" id="rel-err-${r.id}" role="status"></p>
+      <div class="cols"><div><h4>Calendar</h4>${r.timeline.map(t => `<label class="task ${t.status}"><input type="checkbox" data-rel="${r.id}" data-task="${t.id}" ${t.status === "done" ? "checked" : ""}>
+          <span class="due num">${esc(t.due)}</span><span>${esc(t.title)}</span></label>`).join("")}</div>
+        <div><h4>Checklist (* obligatoriu)</h4>${cats.map(c => `<details data-k="${r.id}-${esc(c)}" ${openCats.has(r.id + "-" + c) ? "open" : ""}><summary>${esc(c)}</summary>
+          ${r.checklist.filter(f => f.category === c).map(f => fieldInput(r.id, f)).join("")}</details>`).join("")}</div></div>
+    </article>`;
+  }).join("") : `<p class="legend">Nicio lansare încă. Adaugă piesa și ziua lansării; calendarul se face singur.</p>`;
+}
+async function relPost(body, errEl) {
+  const r = await fetch("/api/releases", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => null);
+  if (r && r.ok) { renderReleases(await r.json()); return true; }
+  errEl.textContent = r && r.status === 422 ? (await r.json()).error : "Serverul nu răspunde.";
+  return false;
+}
+async function loadReleases() { try { renderReleases(await (await fetch("/api/releases", {cache: "no-store"})).json()); } catch {} }
+$("rel-new").onsubmit = async e => {
+  e.preventDefault();
+  $("rel-msg").textContent = "";
+  if (await relPost({action: "new", ...Object.fromEntries(new FormData(e.target))}, $("rel-msg"))) e.target.reset();
+};
+$("rel-list").addEventListener("toggle", e => { const k = e.target.dataset.k; if (k) e.target.open ? openCats.add(k) : openCats.delete(k); }, true);
+$("rel-list").addEventListener("click", e => {
+  const d = e.target.closest("[data-reldel]");
+  if (d && confirm("Ștergi lansarea cu tot cu emailurile fanilor înscriși?")) relPost({action: "delete", id: +d.dataset.reldel}, $("rel-msg"));
+});
+$("rel-list").addEventListener("change", async e => {
+  const el = e.target, id = +el.dataset.rel, err = $("rel-err-" + id);
+  if (!id) return;
+  if (el.dataset.task) return relPost({action: "task", id, task: el.dataset.task, done: el.checked}, err);
+  const k = el.dataset.key;
+  let v = el.type === "checkbox" ? el.checked : el.value.trim();
+  if (el.type === "file") {  // planificatorul cere doar dimensiunile si formatul, nu imaginea
+    const f = el.files[0]; if (!f) return;
+    const img = new Image(); img.src = URL.createObjectURL(f); await img.decode().catch(() => {});
+    v = {width: img.naturalWidth, height: img.naturalHeight, format: f.name.split(".").pop()};
+  } else if (v === "") v = null;  // gol = sterge campul
+  else if (FNAMES.includes(k)) v = v.split(",").map(x => x.trim()).filter(Boolean);
+  else if (k === "splits") v = Object.fromEntries(v.split(",").map(x => x.trim().match(/^(.+?)\s+([\d.]+)%?$/)).filter(Boolean).map(m => [m[1], +m[2]]));
+  err.textContent = "";
+  relPost({action: "field", id, key: k, value: v}, err);
+});
+
+// Fani: Fan Pulse (fanpulse.py) pe comentariile clipului
+$("fp-form").onsubmit = async e => {
+  e.preventDefault();
+  $("fp-go").disabled = true; $("fp-out").innerHTML = "";
+  $("fp-msg").textContent = "Citesc comentariile de pe YouTube (până la ~1 minut)…";
+  const r = await fetch("/api/fanpulse?url=" + encodeURIComponent($("fp-form").url.value.trim())).catch(() => null);
+  $("fp-go").disabled = false;
+  if (!r) { $("fp-msg").textContent = "Serverul nu răspunde."; return; }
+  if (r.status === 422) { $("fp-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…"; return; }
+  const d = await r.json();
+  if (!r.ok) { $("fp-msg").textContent = "Nu am putut citi comentariile: " + d.error; return; }
+  $("fp-msg").textContent = d.title;
+  const li = c => `<li>${esc(c.text)} <small>(${c.likes} like${c.author ? ", " + esc(c.author) : ""})</small></li>`;
+  const top = Math.max(1, ...d.moments.map(m => m.mentions));
+  $("fp-out").innerHTML = `<div class="kpis3"><div>Comentarii citite<b class="num">${d.analyzed}</b></div><div>Le-a plăcut<b class="num">${d.liked_pct}%</b></div><div>Critici<b class="num">${d.disliked_pct}%</b></div></div>
+    <h3>Momente din piesă pomenite în comentarii</h3>${d.moments.length ? d.moments.map(m => `<div class="mom"><b class="num">${esc(m.label)}</b><div>${m.mentions} mențiuni · ${m.liked} pozitive · ${m.disliked} critice
+      <div class="bar" style="width:${100 * m.mentions / top}%"><i style="flex:${m.liked}"></i><span style="flex:${m.mentions - m.liked - m.disliked}"></span><u style="flex:${m.disliked}"></u></div>${m.examples[0] ? `<q>${esc(m.examples[0].text)}</q>` : ""}</div></div>`).join("") : `<p class="legend">Nimeni nu a scris un minut din piesă (ex. 1:23) în comentarii.</p>`}
+    <div class="cols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--gap)"><div><h3>Cele mai apreciate laude</h3><ul>${d.loved_comments.map(li).join("") || "<li>—</li>"}</ul></div>
+    <div><h3>Cele mai apreciate critici</h3><ul>${d.critical_comments.map(li).join("") || "<li>—</li>"}</ul></div></div>`;
+};
+addEventListener("hashchange", showView);
+showView();
+$("menu").onclick = () => { const m = $("app").classList.toggle("mini"); $("menu").setAttribute("aria-expanded", String(!m)); localStorage.mini = m ? "1" : ""; };
+if (localStorage.mini) { $("app").classList.add("mini"); $("menu").setAttribute("aria-expanded", "false"); }
 </script>
 </body>
 </html>

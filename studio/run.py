@@ -18,6 +18,7 @@ from captions import to_markdown, write_captions
 from carousel import make_carousel
 from hook import cut_hooks
 from ugc import make_ugc
+from teaser import make_teaser_base
 from variants import make_variants, normalize
 
 HERE = Path(__file__).parent
@@ -40,13 +41,13 @@ def find_inputs(folder):
         found[kind] = match[0] if match else None
     if not found["audio"]:
         raise SystemExit(f"input/: pune piesa aici {KINDS['audio']}")
-    for kind, makes in [("video", "Canvas și clipul UGC"), ("cover", "caruselul"), ("lyrics", "caruselul, versurile din UGC și descrierile")]:
+    for kind, makes in [("video", "Canvas și clipul UGC"), ("cover", "caruselul și teaser-ul"), ("lyrics", "caruselul, versurile din UGC și descrierile")]:
         if not found[kind]:
             print(f"! lipsește {kind}: sar peste {makes}")
     return found
 
 
-def main(inp, out_root, start=None, momente=3, variante=True):
+def main(inp, out_root, start=None, momente=3, variante=True, data=None):
     t0 = time.time()
     f = find_inputs(inp)
     out = out_root / f["audio"].stem
@@ -88,13 +89,6 @@ def main(inp, out_root, start=None, momente=3, variante=True):
                 render.submit(make_canvas, f["video"], out / "canvas.mp4", vstarts[0], bars, framings[0]),
                 render.submit(make_ugc, clip[0], out / "hook.wav", clip[1], out / "ugc.mp4", *clip[2:]),
             ]
-            if variante:
-                jobs += [
-                    render.submit(make_ugc, clip[0], out / "hook_slowed_reverb.wav", clip[1], out / "ugc_slowed_reverb.mp4",
-                                  *clip[2:], speed=SLOW_DOWN, dreamy=True),
-                    render.submit(make_ugc, clip[0], out / "hook_sped_up.wav", clip[1], out / "ugc_sped_up.mp4",
-                                  *clip[2:], speed=SPEED_UP),
-                ]
             jobs += [render.submit(make_ugc, f["video"], out / f"hook_{k}.wav", f["lyrics"], out / f"ugc_{k}.mp4",
                                    h["start"], vstarts[k - 1], bars, framings[k - 1])
                      for k, h in enumerate(hooks[1:], 2)]
@@ -102,6 +96,9 @@ def main(inp, out_root, start=None, momente=3, variante=True):
                 job.result()  # ridică eroarea dacă vreun clip a eșuat
     if f["cover"] and f["lyrics"]:
         make_carousel(f["cover"], f["lyrics"], out)
+    if f["cover"]:  # teaser din copertă: hook-ul + cartonaș „SEE YOU SOON” editabil în browser
+        make_teaser_base(f["cover"], f["audio"], hook["start"], out, f["audio"].stem.split(" - ", 1)[-1], data, hook["length"])
+        print("teaser: teaser_base.mp4 + cartonaș editabil (endcard.json)")
     (out / "hook.json").write_text(json.dumps({**hook, "momente": hooks}))
 
     if captions:
@@ -127,6 +124,7 @@ if __name__ == "__main__":
     ap.add_argument("url", nargs="?", help="link YouTube (opțional); altfel folosește ce e deja în input/")
     ap.add_argument("--start", type=seconds, help="unde începe refrenul, ex. 1:43 (altfel îl caută singur)")
     ap.add_argument("--momente", type=int, default=3, help="câte bucăți din piesă primesc clip UGC (implicit 3)")
+    ap.add_argument("--data", help="data lansării pe sticker-ul din teaser, ex. 05.03")
     ap.add_argument("--fara-variante", action="store_true", help="fără variantele slowed + reverb și sped up")
     ap.add_argument("--input", type=Path, default=HERE / "input")
     ap.add_argument("--output", type=Path, default=HERE / "output")
@@ -137,4 +135,4 @@ if __name__ == "__main__":
         except Exception as e:  # yt_dlp.DownloadError și erorile de rețea
             sys.exit(f"\n! Descărcarea a eșuat: {str(e).splitlines()[-1][:200]}\n"
                      "  Rulează din nou aceeași comandă: continuă de unde a rămas.")
-    main(a.input, a.output, a.start, max(1, a.momente), not a.fara_variante)
+    main(a.input, a.output, a.start, max(1, a.momente), not a.fara_variante, a.data)

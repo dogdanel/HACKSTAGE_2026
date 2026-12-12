@@ -15,6 +15,7 @@ from carousel import best_lines
 from tracking import smooth_track
 from hook import cut_hook
 import run
+import teaser
 
 SR = 22050
 
@@ -100,11 +101,25 @@ def main():
         starts = sorted(h["start"] for h in info["momente"])
         assert len(starts) == 3 and all(b - a >= 14 for a, b in zip(starts, starts[1:])), starts  # fără suprapunere
         for name in ["hook.wav", "hook_sped_up.wav", "hook_slowed_reverb.wav", "canvas.mp4", "ugc.mp4", "slide_1.jpg",
-                     "hook_2.wav", "ugc_2.mp4", "hook_3.wav", "ugc_3.mp4"]:
+                     "hook_2.wav", "ugc_2.mp4", "hook_3.wav", "ugc_3.mp4", "teaser_base.mp4", "endcard_bg.jpg", "endcard.json"]:
             assert (res / name).exists(), name
         assert abs(sf.info(res / "hook_sped_up.wav").duration - 15 / 1.13) < 0.1
         assert np.abs(sf.read(res / "hook_slowed_reverb.wav")[0]).max() <= 0.9
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "canvas.mp4"))[1] - 8) < 0.1
+        # teaser: hook + 3 s de cartonaș; cartonașul (pătrat roșu) apare doar la final, iar alt PNG e refuzat
+        assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "teaser_base.mp4"))[1] - 18) < 0.2
+        card = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+        card.paste((255, 0, 0, 255), (100, 100, 500, 500))
+        card.save(res / "card.png")
+        teaser.export_teaser(res, res / "card.png")
+        tf = [np.frombuffer(x, np.uint8).reshape(1920, 1080, 3) for x in list(imageio_ffmpeg.read_frames(str(res / "teaser.mp4")))[1:]]
+        assert tf[-5][300, 300, 0] > 200 and tf[-5][300, 300, 1] < 60 and tf[150][300, 300, 1] > 60, "cartonașul lipsește sau apare prea devreme"
+        Image.new("RGBA", (500, 500)).save(res / "rau.png")
+        try:
+            teaser.export_teaser(res, res / "rau.png")
+            raise AssertionError("PNG-ul de altă mărime trebuia refuzat")
+        except ValueError:
+            pass
         assert abs(imageio_ffmpeg.count_frames_and_secs(str(res / "ugc.mp4"))[1] - 15) < 0.2
         for name in ["canvas.mp4", "ugc.mp4"]:
             frames = imageio_ffmpeg.read_frames(str(res / name))

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ro">
+<meta charset="utf-8">
+<title>Cartonaș de final · demo</title>
+<style>body { background:#0b0b0b; color:#eee; font:15px system-ui, sans-serif; margin:24px; } .btn { padding:8px 14px; border:0; background:#d4b26a; color:#111; font:inherit; cursor:pointer; } .btn.quiet { background:#333; color:#eee; }</style>
+<!-- Demo: pune lângă pagină endcard_bg.jpg și endcard.json dintr-un output/<piesă>/ (sau ?dir=../output/<piesă>/) și servește folderul studio/ -->
+<h1>Cartonaș de final</h1>
+<div id="ed"></div>
+<p><button class="btn" id="exp">Exportă card.png + endcard.json</button></p>
+<script type="module">
+import { mountEditor, renderPNG } from "./endcard.js";
+const dir = new URLSearchParams(location.search).get("dir") || "./";
+const card = await (await fetch(dir + "endcard.json")).json();
+const ed = mountEditor(document.getElementById("ed"), { background: dir + "endcard_bg.jpg", card });
+const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
+document.getElementById("exp").onclick = async () => {
+  const c = ed.getCard();
+  save(await renderPNG(c), "card.png");
+  save(new Blob([JSON.stringify(c, null, 1)], { type: "application/json" }), "endcard.json");
+};
+</script>
+</html>
