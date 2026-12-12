@@ -683,6 +683,8 @@ class Handler(SimpleHTTPRequestHandler):
         """Laptopul (127.0.0.1) sau, pe server (Railway), cine stie parola AMPRENTA_ADMIN (HTTP Basic, orice utilizator)."""
         if self.client_address[0] == "127.0.0.1" and not os.environ.get("AMPRENTA_ADMIN"):
             return True
+        if os.environ.get("AMPRENTA_OPEN"):   # demo deschis (jurizare): oricine are adresa foloseste tot panoul, fara parola
+            return True
         pw = os.environ.get("AMPRENTA_ADMIN")
         auth = self.headers.get("Authorization", "")
         if not pw or not auth.startswith("Basic "):

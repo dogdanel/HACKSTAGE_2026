@@ -23,6 +23,7 @@ Fișierele sunt gata în repo: `Dockerfile` (Railway îl găsește singur) și `
      Browserul o cere la deschidere; numele de utilizator poate fi orice.
    - `AMPRENTA_TOKEN`: cheia pe care o scriu telefoanele în aplicație.
    - `PARALLEL` (opțional, implicit 60): câte capturi de radio rulează odată. Cu 60, un tur complet prin toate posturile durează sub două minute (măsurat pe 12 dec. 2026). Mai mic = mai ieftin, tur mai lung.
+   - `AMPRENTA_OPEN=1` (doar pentru demo): panoul merge fără parolă pentru oricine are adresa, inclusiv adăugarea și ștergerea pieselor și Studio. Șterge variabila după demo și parola `AMPRENTA_ADMIN` e cerută din nou.
    - `YT_RELAY=1`: YouTube blochează serverele Railway („Sign in to confirm you're not a bot”). Cu variabila asta, Studio pornit dintr-un link așteaptă ca un laptop să descarce clipul și să-l urce. Pe laptop rulează, cât ține demo-ul: `AMPRENTA_TOKEN=<cheia telefoanelor> python amprenta/releu.py https://<nume>.up.railway.app`.
    - `ANTHROPIC_API_KEY` (opțional): pentru descrierile generate de Studio. Pe laptop le face `claude -p`; pe server nu există.
 4. Settings → Deploy → Healthcheck Path: `/health`.

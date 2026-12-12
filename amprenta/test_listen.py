@@ -108,6 +108,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert code("/api/state") == 401 and code("/api/state", "gresit") == 401 and code("/api/state", "parola-test") == 200
     assert code(f"/api/fisa?loc=Romexpo&from={int(now - 60)}&to={int(now)}") == 401
     assert post("abc123")["ok"] and code("/health") == 200
+    os.environ["AMPRENTA_OPEN"] = "1"   # demo deschis: panoul merge fara parola, chiar daca parola ramane setata
+    assert code("/api/state") == 200
+    del os.environ["AMPRENTA_OPEN"]
+    assert code("/api/state") == 401   # comutatorul scos: parola e ceruta din nou
     del os.environ["AMPRENTA_ADMIN"]
     srv.shutdown()
     print("ok")
