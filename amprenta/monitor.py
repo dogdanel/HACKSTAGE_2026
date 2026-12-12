@@ -8,7 +8,7 @@ Uz:
 """
 from collections import Counter
 from urllib.parse import urlparse, parse_qs
-import argparse, hmac, json, os, random, re, secrets, subprocess, sys, tempfile, threading, time, urllib.request
+import argparse, heapq, hmac, json, os, random, re, secrets, subprocess, sys, tempfile, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp, locuri
 import functools, mimetypes
@@ -63,8 +63,6 @@ def stations(refresh=False, limit=60):
 class Monitor:
     def __init__(self, window=10, every=30, parallel=150):
         self.window, self.every = window, every
-        # cate capturi ffmpeg ruleaza odata; peste ~150 laptopul si reteaua incep sa piarda conexiuni
-        self.slots = threading.Semaphore(parallel)
         self.c = fp.db()
         self.lock = threading.Lock()
         self.idx = fp.load_index(self.c)
@@ -104,21 +102,34 @@ class Monitor:
     def fail(self, st, t0, e):
         self.write("INSERT OR REPLACE INTO station_status VALUES(?,?,?,?,?)", (st["name"], st["url"], t0, 0, str(e)[:120]))
 
-    def listen(self, st):
-        """Radio: conectare noua la fiecare 30 s, 10 s de audio."""
-        time.sleep(random.uniform(0, self.every))   # posturile nu pornesc toate odata
-        while True:
-            FREE.wait()
-            t0 = time.time()
-            try:
-                with self.slots:   # conectarea la un stream dureaza pana la ~30 s, de aici marja
+    def listen_all(self, sts, workers):
+        """Radio: `workers` fire iau pe rand postul caruia i-a venit randul (conectare noua, 10 s de audio, apoi
+        inapoi in coada peste 30 s). Un fir pe post ar insemna ~900 de fire: pe Railway limita de procese a
+        containerului le opreste, iar ffmpeg nu mai poate porni."""
+        now = time.time()
+        due = [(now + random.uniform(0, self.every), i) for i in range(len(sts))]   # posturile nu pornesc toate odata
+        heapq.heapify(due)
+        lock = threading.Lock()
+
+        def work():
+            while True:
+                FREE.wait()
+                with lock:
+                    when, i = heapq.heappop(due)
+                time.sleep(max(0, when - time.time()))
+                st, t0 = sts[i], time.time()
+                try:   # conectarea la un stream dureaza pana la ~30 s, de aici marja
                     y = fp.decode(st["url"], self.window, timeout=self.window + 35)
-                if y.size < fp.SR * self.window * 0.8:
-                    raise RuntimeError(f"doar {y.size / fp.SR:.1f} s audio")
-                self.check(st, t0, y)
-            except Exception as e:
-                self.fail(st, t0, e)
-            time.sleep(max(1, self.every - (time.time() - t0)))
+                    if y.size < fp.SR * self.window * 0.8:
+                        raise RuntimeError(f"doar {y.size / fp.SR:.1f} s audio")
+                    self.check(st, t0, y)
+                except Exception as e:
+                    self.fail(st, t0, e)
+                with lock:
+                    heapq.heappush(due, (max(t0 + self.every, time.time() + 1), i))
+
+        for _ in range(min(workers, len(sts))):
+            threading.Thread(target=work, daemon=True).start()
 
     def listen_tv(self, st):
         """TV: conexiune tinuta deschisa (HLS aduce oricum video+audio in aceleasi segmente, reconectarea dureaza ~60 s).
@@ -976,8 +987,7 @@ def main():
     sts = stations(args.refresh, args.limit)
     if not m.idx:
         print("Atentie: baza de amprente e goala, ruleaza intai fp.py add ...")
-    for st in sts:
-        threading.Thread(target=m.listen, args=(st,), daemon=True).start()
+    m.listen_all(sts, args.parallel)
     tv = [] if args.no_tv else tv_channels()
     for st in tv:
         threading.Thread(target=m.listen_tv, args=(st,), daemon=True).start()

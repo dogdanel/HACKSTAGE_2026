@@ -33,3 +33,7 @@ prezentare/prezentare-hype.mp4
 
 # hub: media generata din videoclipul piesei (drepturile artistului), se refac local
 hub/media/
+
+# legatura locala cu proiectul Vercel
+.vercel
+.railway-url
