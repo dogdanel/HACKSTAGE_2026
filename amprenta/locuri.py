@@ -26,6 +26,8 @@ JUDETE = {
     "dambovita": "targoviste", "bistrita-nasaud": "bistrita", "caras-severin": "resita", "mehedinti": "drobeta",
     "teleorman": "alexandria", "ialomita": "slobozia", "alba": "alba iulia",
 }
+# locurile unde asculta un telefon (aplicatia android/), cheia = numele trimis de telefon, fara diacritice, litere mici
+LOCATII = {"romexpo": (44.4767, 26.0712)}
 CENTRU_TARA = (45.94, 24.97)   # radio-browser pune aici posturile la care stie doar tara
 _RE = [(re.compile(r"\b" + re.escape(k) + r"\b"), k) for k in sorted(ORASE, key=len, reverse=True)]
 

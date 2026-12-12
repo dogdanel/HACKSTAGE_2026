@@ -9,3 +9,4 @@ amprenta/static/fp/
 __pycache__/
 .taste-skill/
 amprenta/.taste-skill/
+android/build/
