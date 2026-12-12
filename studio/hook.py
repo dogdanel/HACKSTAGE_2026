@@ -44,20 +44,40 @@ def analyze(y, sr, with_repeat=True):
     }
 
 
+def pick_starts(a, length=HOOK_SEC, n=1, weights=None, start=None):
+    """Primele n ferestre care nu se suprapun, cele mai bune întâi (sau start-ul dat manual ca prima),
+    fiecare aliniată pe prima bătaie a măsurii."""
+    w_e, w_o, w_r = weights or (W_ENERGY, W_ONSET, W_REPEAT)
+    size, dur = a["energy"].size, max(a["duration"], 1e-9)
+    win = int(length * size / dur)
+    if size <= win or len(a["beats"]) < BEATS_PER_BAR:
+        return [min(start or 0.0, max(dur - length, 0.0))]
+    score = w_e * a["energy"] + w_o * a["onset"] + (w_r * a["repeat"] if w_r and a["repeat"] is not None else 0)
+    csum = np.concatenate([[0.0], np.cumsum(score)])
+    windows = csum[win:] - csum[:-win]
+    raw = []
+    for k in range(n):
+        if k == 0 and start is not None:
+            i = min(int(start * size / dur), len(windows) - 1)
+        elif np.isfinite(windows).any():
+            i = int(np.argmax(windows))
+        else:
+            break  # piesa e prea scurtă pentru încă o fereastră fără suprapunere
+        raw.append(i * dur / size)
+        windows[max(0, i - win + 1): i + win] = -np.inf  # nicio fereastră care o atinge pe asta
+    downbeats = a["downbeats"][a["downbeats"] <= dur - length]
+    bar = BEATS_PER_BAR * 60 / max(a["tempo"], 1e-9)
+    snapped = []
+    for t in raw:
+        near = downbeats[np.abs(downbeats - t) <= bar] if len(downbeats) else downbeats
+        # Fără bătaie găsită în apropiere (intro liniștit), nu mutăm tăietura departe de unde a ales-o scorul.
+        snapped.append(float(near[np.argmin(np.abs(near - t))]) if len(near) else t)
+    return snapped
+
+
 def pick_start(a, length=HOOK_SEC, weights=None, start=None):
     """Fereastra cu scorul maxim (sau start-ul dat manual), aliniată pe prima bătaie a măsurii."""
-    w_e, w_o, w_r = weights or (W_ENERGY, W_ONSET, W_REPEAT)
-    win = int(length * a["energy"].size / max(a["duration"], 1e-9))
-    if a["energy"].size <= win or len(a["beats"]) < BEATS_PER_BAR:
-        return min(start or 0.0, max(a["duration"] - length, 0.0))
-    if start is None:
-        score = w_e * a["energy"] + w_o * a["onset"] + (w_r * a["repeat"] if w_r else 0)
-        csum = np.concatenate([[0.0], np.cumsum(score)])
-        start = int(np.argmax(csum[win:] - csum[:-win])) * a["duration"] / a["energy"].size
-    downbeats = a["downbeats"][a["downbeats"] <= a["duration"] - length]
-    if len(downbeats):
-        start = float(downbeats[np.argmin(np.abs(downbeats - start))])
-    return start
+    return pick_starts(a, length, 1, weights, start)[0]
 
 
 def find_hook(y, sr, length=HOOK_SEC, start=None):
@@ -66,17 +86,25 @@ def find_hook(y, sr, length=HOOK_SEC, start=None):
     return pick_start(a, length, start=start), a["tempo"], a["beats"]
 
 
-def cut_hook(src, dst, length=HOOK_SEC, start=None):
+def cut_hooks(src, dsts, length=HOOK_SEC, start=None):
+    """Scrie len(dsts) momente din piesă, fără suprapunere: dsts[0] = hook-ul principal, restul = alte momente bune.
+    Returnează [{start, length, tempo}] în aceeași ordine (pot fi mai puține dacă piesa e scurtă)."""
     y, sr = librosa.load(src, sr=None, mono=False)
-    start, tempo, _ = find_hook(librosa.to_mono(y), sr, length, start)
-    a, b = int(start * sr), int((start + length) * sr)
-    clip = y[..., a:b]
-    fade = int(0.03 * sr)  # 30 ms ca să nu pocnească la tăietură
-    clip = clip.copy()
-    clip[..., :fade] *= np.linspace(0, 1, fade)
-    clip[..., -fade:] *= np.linspace(1, 0, fade)
-    sf.write(dst, clip.T, sr)
-    return {"start": round(start, 3), "length": length, "tempo": round(tempo, 1)}
+    a = analyze(librosa.to_mono(y), sr, with_repeat=W_REPEAT > 0 and (start is None or len(dsts) > 1))
+    out = []
+    for dst, t in zip(dsts, pick_starts(a, length, len(dsts), start=start)):
+        i, j = int(t * sr), int((t + length) * sr)
+        clip = y[..., i:j].copy()
+        fade = int(0.03 * sr)  # 30 ms ca să nu pocnească la tăietură
+        clip[..., :fade] *= np.linspace(0, 1, fade)
+        clip[..., -fade:] *= np.linspace(1, 0, fade)
+        sf.write(dst, clip.T, sr)
+        out.append({"start": round(t, 3), "length": length, "tempo": round(a["tempo"], 1)})
+    return out
+
+
+def cut_hook(src, dst, length=HOOK_SEC, start=None):
+    return cut_hooks(src, [dst], length, start)[0]
 
 
 if __name__ == "__main__":

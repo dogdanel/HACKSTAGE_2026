@@ -5,6 +5,7 @@
 Rezultatul ajunge în output/<nume_piesă>/."""
 import argparse
 import json
+import os
 import shutil
 import sys
 import time
@@ -15,9 +16,9 @@ from canvas import detect_bars, find_framing, make_canvas, video_duration
 from download import download
 from captions import to_markdown, write_captions
 from carousel import make_carousel
-from hook import cut_hook
+from hook import cut_hooks
 from ugc import make_ugc
-from variants import make_variants, normalize
+from variants import SLOW_DOWN, SPEED_UP, make_variants, normalize
 
 HERE = Path(__file__).parent
 KINDS = {
@@ -45,7 +46,7 @@ def find_inputs(folder):
     return found
 
 
-def main(inp, out_root, start=None):
+def main(inp, out_root, start=None, momente=3):
     t0 = time.time()
     f = find_inputs(inp)
     out = out_root / f["audio"].stem
@@ -61,23 +62,43 @@ def main(inp, out_root, start=None):
     elif not f["posts"]:
         print("! lipsește input/postari.txt: sar peste descrieri")
 
-    hook = cut_hook(f["audio"], out / "hook.wav", start=start)
-    print(f"hook: {hook}")
-    normalize(out / "hook.wav")
+    # Momentul 1 = hook-ul principal (cu variante); 2..n = alte bucăți bune din piesă, doar cu clip UGC normal.
+    hooks = cut_hooks(f["audio"], [out / "hook.wav"] + [out / f"hook_{k}.wav" for k in range(2, momente + 1)],
+                      start=start)
+    hook = hooks[0]
+    print("hook: " + str(hook) + "".join(f"\nmoment {k}: {h['start']}s" for k, h in enumerate(hooks[1:], 2)))
+    for k in range(1, len(hooks) + 1):
+        normalize(out / ("hook.wav" if k == 1 else f"hook_{k}.wav"))
     make_variants(out / "hook.wav", out)
-    # Dacă video-ul e clipul oficial (aceeași durată ca piesa) pornim din hook; altfel de la început.
     if f["video"]:
-        vstart = hook["start"] if video_duration(f["video"]) >= hook["start"] + hook["length"] else 0.0
-        bars = detect_bars(f["video"], vstart)
+        vdur = video_duration(f["video"])
+        # Dacă video-ul e clipul oficial (aceeași durată ca piesa) fiecare moment are imaginea lui; altfel de la început.
+        vstarts = [h["start"] if vdur >= h["start"] + h["length"] else 0.0 for h in hooks]
+        bars = detect_bars(f["video"], vstarts[0])
         if bars:
             print(f"bare (negre/albe) scoase: păstrez crop={bars}")
-        framing = find_framing(f["video"], vstart, hook["length"], bars)
-        print("încadrare: " + ("urmărește artistul (Kalman, pe fiecare shot)" if framing else "centru (nicio față clară)"))
-        make_canvas(f["video"], out / "canvas.mp4", vstart, bars, framing)
-        make_ugc(f["video"], out / "hook.wav", f["lyrics"], out / "ugc.mp4", hook["start"], vstart, bars, framing)
+        with ThreadPoolExecutor(len(hooks)) as pool:
+            framings = list(pool.map(lambda v: find_framing(f["video"], v, hook["length"], bars), vstarts))
+        print("încadrare: " + ("urmărește artistul (Kalman, pe fiecare shot)" if framings[0] else "centru (nicio față clară)"))
+        clip = (f["video"], f["lyrics"], hook["start"], vstarts[0], bars, framings[0])
+        # Filtrele ffmpeg merg mai mult pe un singur nucleu: toate clipurile se randează în paralel.
+        with ThreadPoolExecutor(os.cpu_count() or 4) as render:
+            jobs = [
+                render.submit(make_canvas, f["video"], out / "canvas.mp4", vstarts[0], bars, framings[0]),
+                render.submit(make_ugc, clip[0], out / "hook.wav", clip[1], out / "ugc.mp4", *clip[2:]),
+                render.submit(make_ugc, clip[0], out / "hook_slowed_reverb.wav", clip[1], out / "ugc_slowed_reverb.mp4",
+                              *clip[2:], speed=SLOW_DOWN, dreamy=True),
+                render.submit(make_ugc, clip[0], out / "hook_sped_up.wav", clip[1], out / "ugc_sped_up.mp4",
+                              *clip[2:], speed=SPEED_UP),
+            ]
+            jobs += [render.submit(make_ugc, f["video"], out / f"hook_{k}.wav", f["lyrics"], out / f"ugc_{k}.mp4",
+                                   h["start"], vstarts[k - 1], bars, framings[k - 1])
+                     for k, h in enumerate(hooks[1:], 2)]
+            for job in jobs:
+                job.result()  # ridică eroarea dacă vreun clip a eșuat
     if f["cover"] and f["lyrics"]:
         make_carousel(f["cover"], f["lyrics"], out)
-    (out / "hook.json").write_text(json.dumps(hook))
+    (out / "hook.json").write_text(json.dumps({**hook, "momente": hooks}))
 
     if captions:
         try:
@@ -101,6 +122,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Generează pachetul de conținut din input/.")
     ap.add_argument("url", nargs="?", help="link YouTube (opțional); altfel folosește ce e deja în input/")
     ap.add_argument("--start", type=seconds, help="unde începe refrenul, ex. 1:43 (altfel îl caută singur)")
+    ap.add_argument("--momente", type=int, default=3, help="câte bucăți din piesă primesc clip UGC (implicit 3)")
     ap.add_argument("--input", type=Path, default=HERE / "input")
     ap.add_argument("--output", type=Path, default=HERE / "output")
     a = ap.parse_args()
@@ -110,4 +132,4 @@ if __name__ == "__main__":
         except Exception as e:  # yt_dlp.DownloadError și erorile de rețea
             sys.exit(f"\n! Descărcarea a eșuat: {str(e).splitlines()[-1][:200]}\n"
                      "  Rulează din nou aceeași comandă: continuă de unde a rămas.")
-    main(a.input, a.output, a.start)
+    main(a.input, a.output, a.start, max(1, a.momente))
