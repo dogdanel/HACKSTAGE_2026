@@ -1,0 +1,4 @@
+__pycache__/
+# Google OAuth secrets for YouTube Analytics
+client_secret.json
+token.json
