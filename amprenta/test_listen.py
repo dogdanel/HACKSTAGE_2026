@@ -33,5 +33,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     rows = fp.db().execute("SELECT station, COUNT(*) FROM detections GROUP BY station").fetchall()
     assert rows == [("Romexpo · Live", 1)], rows
     assert monitor.station_loc("Romexpo · Live") == (44.4767, 26.0712)
+    # liniste in sala: raspuns normal "nicio piesa", nu eroare
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=d=12:a=0.05", "-ar", "44100", clip], check=True)
+    r = post("abc123")
+    assert r["ok"] and r["song"] is None, r
     srv.shutdown()
     print("ok")

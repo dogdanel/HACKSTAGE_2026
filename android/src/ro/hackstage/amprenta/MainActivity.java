@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     TextView state, log;
     SharedPreferences prefs;
     volatile boolean running;
+    int source;
     Thread worker;
 
     @Override
@@ -80,7 +81,7 @@ public class MainActivity extends Activity {
         col.addView(title);
         col.addView(text("Ascult " + LISTEN_S + " s la fiecare " + EVERY_MS / 1000 + " s și trimit la panou.", 14, Color.LTGRAY));
 
-        server = field(col, "Adresa laptopului (prin cablu: http://127.0.0.1:8040)", prefs.getString("server", "http://127.0.0.1:8040"), InputType.TYPE_TEXT_VARIATION_URI);
+        server = field(col, "Adresele laptopului, despărțite prin spațiu (cablu și Wi-Fi)", prefs.getString("server", "http://127.0.0.1:8040"), InputType.TYPE_TEXT_VARIATION_URI);
         place = field(col, "Locul", prefs.getString("place", "Romexpo"), InputType.TYPE_CLASS_TEXT);
         token = field(col, "Cheia (afișată de monitor.py la pornire)", prefs.getString("token", ""), InputType.TYPE_CLASS_TEXT);
 
@@ -181,15 +182,22 @@ public class MainActivity extends Activity {
     byte[] record() throws Exception {
         AudioRecord ar = null;
         int rate = 0;
-        for (int r : RATES) {
-            int min = AudioRecord.getMinBufferSize(r, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            if (min <= 0) continue;
-            // VOICE_RECOGNITION ocoleste de obicei controlul automat al volumului, care strica muzica
-            ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, r, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, Math.max(min, r * 2));
-            if (ar.getState() == AudioRecord.STATE_INITIALIZED) { rate = r; break; }
-            ar.release();
-            ar = null;
+        // UNPROCESSED = sunetul brut, fara filtrul de voce (unele telefoane, ex. MIUI, taie muzica in VOICE_RECOGNITION)
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        boolean raw = Build.VERSION.SDK_INT >= 24
+                && "true".equals(am.getProperty(android.media.AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
+        int[] sources = raw ? new int[]{MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION}
+                : new int[]{MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC};
+        search:
+        for (int src : sources) {
+            for (int r : RATES) {
+                int min = AudioRecord.getMinBufferSize(r, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                if (min <= 0) continue;
+                ar = new AudioRecord(src, r, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, r * 2));
+                if (ar.getState() == AudioRecord.STATE_INITIALIZED) { rate = r; source = src; break search; }
+                ar.release();
+                ar = null;
+            }
         }
         if (ar == null) throw new Exception("microfonul nu pornește");
         byte[] pcm = new byte[rate * 2 * LISTEN_S];
@@ -223,29 +231,56 @@ public class MainActivity extends Activity {
     static void le16(ByteArrayOutputStream o, int v) { o.write(v & 255); o.write((v >> 8) & 255); }
     static void le32(ByteArrayOutputStream o, int v) { le16(o, v & 0xffff); le16(o, (v >> 16) & 0xffff); }
 
+    /** Adresele din camp (despartite prin spatiu), cu ultima care a mers prima: cablu si Wi-Fi fara reconfigurare. */
+    volatile String good = "";
+
+    HttpURLConnection request(String path, byte[] body) throws Exception {
+        java.util.List<String> bases = new java.util.ArrayList<String>();
+        if (good.length() > 0) bases.add(good);
+        for (String b : prefs.getString("server", "").trim().split("[\\s,;]+"))
+            if (b.length() > 0 && !bases.contains(b.replaceAll("/+$", ""))) bases.add(b.replaceAll("/+$", ""));
+        Exception last = new Exception("nicio adresă de laptop");
+        for (String base : bases) {
+            HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
+            try {
+                c.setConnectTimeout(5_000);
+                c.setReadTimeout(60_000);
+                if (body != null) {
+                    c.setDoOutput(true);
+                    c.setRequestMethod("POST");
+                    c.setRequestProperty("Content-Type", "audio/wav");
+                    c.setRequestProperty("X-Token", prefs.getString("token", ""));
+                    c.setFixedLengthStreamingMode(body.length);
+                    OutputStream out = c.getOutputStream();
+                    out.write(body);
+                    out.close();
+                }
+                c.getResponseCode();
+                good = base;
+                return c;
+            } catch (java.io.IOException e) {   // adresa nu raspunde (ex. cablul scos): incerc urmatoarea
+                c.disconnect();
+                last = new Exception(base + ": " + e.getMessage());
+            }
+        }
+        throw last;
+    }
+
+    static byte[] read(HttpURLConnection c) throws Exception {
+        InputStream in = c.getInputStream();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        for (int n; (n = in.read(buf)) > 0; ) body.write(buf, 0, n);
+        return body.toByteArray();
+    }
+
     JSONObject send(byte[] wav) throws Exception {
-        String base = prefs.getString("server", "").replaceAll("/+$", "");
-        URL u = new URL(base + "/api/listen?loc=" + URLEncoder.encode(prefs.getString("place", ""), "UTF-8"));
-        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        HttpURLConnection c = request("/api/listen?loc=" + URLEncoder.encode(prefs.getString("place", ""), "UTF-8"), wav);
         try {
-            c.setConnectTimeout(10_000);
-            c.setReadTimeout(60_000);
-            c.setDoOutput(true);
-            c.setRequestMethod("POST");
-            c.setRequestProperty("Content-Type", "audio/wav");
-            c.setRequestProperty("X-Token", prefs.getString("token", ""));
-            c.setFixedLengthStreamingMode(wav.length);
-            OutputStream out = c.getOutputStream();
-            out.write(wav);
-            out.close();
             int code = c.getResponseCode();
             if (code == 403) throw new Exception("cheia nu e bună (vezi ce afișează monitor.py)");
             if (code != 200) throw new Exception("serverul a răspuns " + code);
-            InputStream in = c.getInputStream();
-            ByteArrayOutputStream body = new ByteArrayOutputStream();
-            byte[] buf = new byte[4096];
-            for (int n; (n = in.read(buf)) > 0; ) body.write(buf, 0, n);
-            return new JSONObject(body.toString("UTF-8"));
+            return new JSONObject(new String(read(c), "UTF-8"));
         } finally {
             c.disconnect();
         }
@@ -256,16 +291,10 @@ public class MainActivity extends Activity {
     }
 
     byte[] get(String path) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(prefs.getString("server", "").replaceAll("/+$", "") + path).openConnection();
+        HttpURLConnection c = request(path, null);
         try {
-            c.setConnectTimeout(10_000);
-            c.setReadTimeout(60_000);
             if (c.getResponseCode() != 200) throw new Exception("serverul a răspuns " + c.getResponseCode());
-            InputStream in = c.getInputStream();
-            ByteArrayOutputStream body = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            for (int n; (n = in.read(buf)) > 0; ) body.write(buf, 0, n);
-            return body.toByteArray();
+            return read(c);
         } finally {
             c.disconnect();
         }

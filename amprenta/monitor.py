@@ -326,6 +326,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(403, "cheie gresita")
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             f.write(data)
+        with open(os.path.join(fp.HERE, "data", "ultima_mostra_telefon.wav"), "wb") as g:   # pentru depanare, doar ultima
+            g.write(data)
         st, t0 = {"name": f"{loc} · Live", "url": "telefon"}, time.time()
         try:
             y = fp.decode(f.name)
@@ -333,7 +335,7 @@ class Handler(SimpleHTTPRequestHandler):
             song = MON.c.execute("SELECT artist,title FROM songs WHERE id=?", (r["song_id"],)).fetchone() if r and r["song_id"] else None
             out = {"ok": True, "seconds": round(y.size / fp.SR, 1),
                    "song": dict(zip(("artist", "title"), song)) if song else None,
-                   "score": r and r["score"], "offset_s": r and r["offset_s"]}
+                   "score": r["score"] if song else None, "offset_s": r.get("offset_s") if song else None}
         except Exception as e:
             MON.fail(st, t0, e)
             out = {"ok": False, "error": str(e)[:200]}

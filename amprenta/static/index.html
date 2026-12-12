@@ -201,7 +201,7 @@ input::placeholder { color:var(--faint); }
   <section id="stations" aria-labelledby="h-st">
     <h2 id="h-st">Posturi ascultate <small id="st-sum"></small></h2>
     <div class="filters" id="filters" role="group" aria-label="Ce posturi arăt">
-      <button class="btn quiet" data-f="all" aria-pressed="true">Toate</button><button class="btn quiet" data-f="tv" aria-pressed="false">Doar TV</button><button class="btn quiet" data-f="hit" aria-pressed="false">Cu piesele noastre</button><button class="btn quiet" data-f="off" aria-pressed="false">Fără audio</button>
+      <button class="btn quiet" data-f="all" aria-pressed="true">Toate</button><button class="btn quiet" data-f="tv" aria-pressed="false">Doar TV</button><button class="btn quiet" data-f="live" aria-pressed="false">Telefoane</button><button class="btn quiet" data-f="hit" aria-pressed="false">Cu piesele noastre</button><button class="btn quiet" data-f="off" aria-pressed="false">Fără audio</button>
     </div>
     <div class="chips" id="chips"></div>
   </section>
@@ -290,14 +290,14 @@ function renderGrid(s, per) {
 
 function renderStations(s, det) {
   const hit = new Set(det.filter(d => s.now - d.ts < 600).map(d => d.station));
-  const ok = s.stations.filter(x => x.ok), tv = s.stations.filter(x => x.name.endsWith("· TV"));
-  const show = s.stations.filter(x => filter === "all" || (filter === "tv" && x.name.endsWith("· TV")) || (filter === "hit" && hit.has(x.name)) || (filter === "off" && !x.ok));
+  const ok = s.stations.filter(x => x.ok), tv = s.stations.filter(x => x.name.endsWith("· TV")), live = s.stations.filter(x => x.name.endsWith("· Live"));
+  const show = s.stations.filter(x => filter === "all" || (filter === "tv" && x.name.endsWith("· TV")) || (filter === "live" && x.name.endsWith("· Live")) || (filter === "hit" && hit.has(x.name)) || (filter === "off" && !x.ok));
   $("chips").innerHTML = show.map(x => {
-    const cls = (hit.has(x.name) ? "hit" : x.ok ? "" : "off") + (x.name.endsWith("· TV") ? " tv" : "");
+    const cls = (hit.has(x.name) ? "hit" : x.ok ? "" : "off") + (/· (TV|Live)$/.test(x.name) ? " tv" : "");
     const why = x.ok ? (x.note || "ascultat, nicio piesă de-a noastră") : "nu dă audio: " + x.note;
     return `<span class="chip ${cls}" title="${esc(why)}"><i></i>${esc(nm(x.name))}</span>`;
   }).join("") || `<p class="empty">${s.stations.length ? "Niciun post în filtrul ales." : "Posturile se pornesc eșalonat în primele 30 s."}</p>`;
-  $("st-sum").textContent = s.stations.length ? `${ok.length} din ${s.stations.length} răspund, dintre care ${tv.length} canale TV` : "";
+  $("st-sum").textContent = s.stations.length ? `${ok.length} din ${s.stations.length} răspund, dintre care ${tv.length} canale TV` + (live.length ? ` și ${live.length} ${live.length === 1 ? "telefon" : "telefoane"} în sală` : "") : "";
   return ok;
 }
 
@@ -404,7 +404,7 @@ function drawMap(svg, st, grow) {
   if (!svg.querySelector(".dots")) svg.innerHTML = `<path class="ro" d="${RO_PATH}"/><g class="dots"></g>`;
   svg.querySelector(".dots").innerHTML = dots;
   $("p-national").innerHTML = national.length
-    ? `Fără loc pe hartă (rețele naționale, doar online sau TV): ${national.map(x => `<b>${esc(nm(x.station))}</b> ${x.plays}`).join(", ")}.`
+    ? `Fără loc pe hartă (rețele naționale, doar online, TV sau un loc nou fără coordonate): ${national.map(x => `<b>${esc(nm(x.station))}</b> ${x.plays}`).join(", ")}.`
     : "";
   if (grow) svg.querySelectorAll("circle").forEach((c, i) => move(c, { scale: [0, 1] }, { delay: i * .04, type: "spring", bounce: .35, duration: .6 }));
 }
