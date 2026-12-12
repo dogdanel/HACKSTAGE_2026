@@ -38,9 +38,9 @@ if __name__ == "__main__":
         assert not r2 or r2["song_id"] is None, r2
         print("OK", r, r2)
 
-# artist si titlu din metadatele YouTube (pentru "Adauga piesa")
-from monitor import guess_artist_title as g
-assert g({"track": "Ruleta", "artist": "INNA", "title": "x"}) == ("INNA", "Ruleta")
-assert g({"title": "Tzanca Uraganu - Bun venit in lumea mea [video oficial] 2026"}) == ("Tzanca Uraganu", "Bun venit in lumea mea 2026")
-assert g({"title": "Atâtea inimi (Official Video)", "uploader": "Holy Molly - Topic"}) == ("Holy Molly", "Atâtea inimi")
-print("OK artist/titlu")
+    # artist si titlu din metadatele YouTube (pentru "Adauga piesa")
+    from monitor import guess_artist_title as g
+    assert g({"track": "Ruleta", "artist": "INNA", "title": "x"}) == ("INNA", "Ruleta")
+    assert g({"title": "Tzanca Uraganu - Bun venit in lumea mea [video oficial] 2026"}) == ("Tzanca Uraganu", "Bun venit in lumea mea 2026")
+    assert g({"title": "Atâtea inimi (Official Video)", "uploader": "Holy Molly - Topic"}) == ("Holy Molly", "Atâtea inimi")
+    print("OK artist/titlu")
