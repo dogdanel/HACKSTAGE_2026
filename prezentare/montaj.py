@@ -8,6 +8,13 @@ F, V, T = (os.path.join(HERE, d) for d in ("filmare", "voce", "montaj"))
 # scena de voce -> filmarile ei (filmare/<nume>.mp4), in ordine; "nume:5" = doar primele 5 s
 SCENES = {"01": ["00:5", "01"], "02": ["02"], "03": ["03"], "04": ["04"], "05": ["05"], "06": ["06"], "07": ["07"], "08": ["08"]}
 PAUSE = 0.6
+NORM = ""   # filtru pe voce; v2 il aduce la volumul obisnuit pentru video
+FINAL = "prezentare.mp4"
+if "v2" in os.sys.argv[1:]:   # prezentarea de 2 minute: vocea ElevenLabs din v2/voce, cadrele filmare/v2-*.mp4
+    V, T = os.path.join(HERE, "v2", "voce"), os.path.join(HERE, "v2", "montaj")
+    SCENES = {"01": ["v2-titlu:5", "v2-panou"], "02": ["v2-arh"], "03": ["v2-scan:12", "v2-amprenta"],
+              "04": ["v2-dif:9", "v2-live"], "05": ["v2-studio", "v2-fp"], "06": ["v2-final"]}
+    NORM, FINAL = "loudnorm=I=-16:TP=-1.5:LRA=11,", "prezentare-2min.mp4"
 
 
 def dur(p):
@@ -68,7 +75,7 @@ def scene(n, clips):
         au = "".join(f"[{i}:a]" for i in range(k)) + f"concat=n={k}:v=0:a=1,aresample=48000,volume=0.22,apad[m];" \
              f"[{k}:a]aresample=48000,apad[vo];[m][vo]amix=inputs=2:duration=longest:normalize=0[a]"
     else:
-        au = f"[{k}:a]apad,aresample=48000[a]"
+        au = f"[{k}:a]{NORM}apad,aresample=48000[a]"
     subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-i", voice, "-filter_complex",
                     vf + ";" + au, "-map", "[v]", "-map", "[a]", "-t", f"{total:.2f}",
                     "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out],
@@ -82,7 +89,7 @@ def main():
              or print("sar scena", n, "(lipseste filmarea)")]
     lst = os.path.join(T, "list.txt")
     open(lst, "w", encoding="utf-8").write("".join(f"file '{p.replace(os.sep, '/')}'\n" for p in parts))
-    final = os.path.join(HERE, "prezentare.mp4")
+    final = os.path.join(HERE, FINAL)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy",
                     "-movflags", "+faststart", final], check=True)
     print(final, round(dur(final), 1), "s")

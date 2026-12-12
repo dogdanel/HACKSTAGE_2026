@@ -57,7 +57,7 @@ Invoke-Railway service link $Service
 # 2. variabilele (secretele prin stdin) si volumul pentru date
 Set-RailwaySecret "AMPRENTA_ADMIN" $admin
 Set-RailwaySecret "AMPRENTA_TOKEN" $token
-Invoke-Railway variable set "PARALLEL=40" --service $Service --skip-deploys
+Invoke-Railway variable set "PARALLEL=60" --service $Service --skip-deploys
 $admin = $null; $token = $null
 
 $volumes = (rw volume list 2>$null) -join "`n"

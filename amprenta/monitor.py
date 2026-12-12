@@ -1,4 +1,4 @@
-"""Monitorizare radio si TV: fiecare post e ascultat 10 s la fiecare 30 s, mostra se amprenteaza si se cauta in baza.
+"""Monitorizare radio si TV: posturile sunt ascultate pe rand, cate 10 s (acelasi post cel mai des la 30 s), mostra se amprenteaza si se cauta in baza.
 Porneste si dashboard-ul pe http://localhost:8040.
 
 Uz:
@@ -468,8 +468,38 @@ def data_url(value, magic, max_mb):
     return raw
 
 
+# ---------- releul YouTube: YouTube blocheaza serverele (Railway), asa ca un laptop cu releu.py descarca clipul si il urca aici ----------
+RELAY = {"url": None, "done": False, "err": None}   # cererea in asteptare; o singura piesa odata, ca Studio
+RELAY_MAX = 400 * 2**20                             # cat poate avea un fisier urcat de releu
+
+
+def relay_fetch(url, log, wait=900):
+    """Lasa cererea pentru releu si asteapta clipul in studio/input/. Intoarce True cand a venit tot."""
+    inp = os.path.join(STUDIO, "input")
+    os.makedirs(os.path.join(inp, "vechi"), exist_ok=True)
+    for f in os.listdir(inp):   # ca download.py: piesa veche se muta in vechi/, nu se sterge
+        if f.lower().endswith(MEDIA_EXT):
+            os.replace(os.path.join(inp, f), os.path.join(inp, "vechi", f))
+    RELAY.update(url=url, done=False, err=None)
+    log("YouTube nu lasa serverul sa descarce: astept laptopul cu releul (amprenta/releu.py) sa aduca clipul")
+    t0 = time.time()
+    while time.time() - t0 < wait and not RELAY["done"] and not RELAY["err"]:
+        time.sleep(1)
+    ok, err = RELAY["done"], RELAY["err"]
+    RELAY.update(url=None)
+    if not ok:
+        log("! Releul nu a adus clipul: " + (err or f"niciun laptop cu releu.py nu a raspuns in {wait // 60} minute"))
+    return ok
+
+
 def run_studio(url, start, momente=3, data="", upload=None, greutati=None):
     """Ruleaza studio/run.py ca proces separat si tine ultimele 200 de linii de log. Fara url: piesa urcata (upload)."""
+    page_url = url   # coperta se ia tot de pe YouTube (thumbnail-ul nu e blocat)
+    if url and os.environ.get("YT_RELAY"):
+        got = relay_fetch(url, lambda m: studio_job["log"].append(time.strftime("%H:%M:%S ") + m))   # fara pauza: serverul doar asteapta
+        if not got:
+            return studio_job.update(running=False, ok=False, dir=None)
+        url = ""   # clipul e deja in input/: run.py porneste fara descarcare
     cmd = ([sys.executable, "-u", "run.py"] + ([url] if url else []) + ["--momente", str(momente), "--fara-variante"]
            + (["--start", start] if start else []) + (["--data", data] if data else [])
            + (["--greutati", ",".join(f"{w:g}" for w in greutati)] if greutati else []))
@@ -479,7 +509,7 @@ def run_studio(url, start, momente=3, data="", upload=None, greutati=None):
     pause("studio", True)
     studio_job["log"].append(time.strftime("%H:%M:%S ") + "monitorul radio/TV ia o pauza cat descarc de pe YouTube")
     try:
-        studio_extras(url, upload)
+        studio_extras(page_url, upload)
     except OSError as e:
         studio_job["log"].append(f"! nu am putut pregati coperta/versurile: {e}")
     try:
@@ -666,7 +696,7 @@ class Handler(SimpleHTTPRequestHandler):
     def public(self):
         # ce merge fara parola si pe server: telefoanele, actualizarea aplicatiei, paginile de smart link ale fanilor
         p = urlparse(self.path).path
-        return p == "/api/listen" or p.startswith("/l/") or p in ("/health", "/app/version", "/app/amprenta-live.apk")
+        return p in ("/api/listen", "/api/relay") or p.startswith("/l/") or p in ("/health", "/app/version", "/app/amprenta-live.apk")
 
     def gate(self):
         """Cu AMPRENTA_ADMIN setata, tot panoul cere parola. Intoarce True daca cererea a fost oprita."""
@@ -711,6 +741,10 @@ class Handler(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/health":   # verificarea de stare a Railway
             return self.send_json(200, {"ok": True})
+        if u.path == "/api/relay":   # releul intreaba ce clip are de adus
+            if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
+                return self.send_error(403, "cheie gresita")
+            return self.send_json(200, {"url": RELAY["url"]})
         if u.path == "/login":
             try:
                 return self.redirect(google_login.login_url(self.headers.get("Host", ""), PORT))
@@ -836,6 +870,8 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/api/listen?"):
             return self.listen_phone()
+        if urlparse(self.path).path == "/api/relay":
+            return self.relay_upload()
         if self.path.startswith("/l/") and self.path.endswith("/fan"):   # formularul public al smart link-ului
             return self.smart_fan(self.path[3:-4])
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
@@ -988,6 +1024,44 @@ class Handler(SimpleHTTPRequestHandler):
         rel = os.path.basename(folder)
         self.send_json(200, {"url": f"/studio/{quote(rel)}/teaser.mp4?t={int(time.time())}"})
 
+    def relay_upload(self):
+        """Releul urca un fisier al clipului cerut (?name=, corpul = fisierul), cu cheia in X-Token.
+        ?done=1 pe ultimul fisier porneste Studio; ?fail=motiv anunta ca descarcarea nu a mers."""
+        q = parse_qs(urlparse(self.path).query)
+        n = int(self.headers.get("Content-Length") or 0)
+        self.close_connection = True   # la refuz nu citim corpul (poate avea sute de MB)
+        if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
+            return self.send_error(403, "cheie gresita")
+        if not RELAY["url"]:
+            return self.send_error(409, "niciun clip cerut")
+        if q.get("fail"):
+            RELAY["err"] = q["fail"][0][:300]
+            return self.send_json(200, {"ok": False})
+        name = re.sub(r"[^\w .,&()'｜-]", "", os.path.basename(q.get("name", [""])[0])).strip()[:120]
+        if not name.lower().endswith(MEDIA_EXT) or not 0 < n <= RELAY_MAX:
+            return self.send_error(400, "name cu extensie audio/video si cel mult 400 MB")
+        inp = os.path.join(STUDIO, "input")
+        fd, tmp = tempfile.mkstemp(suffix=".part", dir=inp)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                left = n
+                while left:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise OSError("conexiunea s-a intrerupt")
+                    f.write(chunk)
+                    left -= len(chunk)
+            os.replace(tmp, os.path.join(inp, name))
+        except OSError as e:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            return self.send_error(400, str(e))
+        studio_job["log"].append(time.strftime("%H:%M:%S ") + f"releu: am primit {name} ({n / 2**20:.1f} MiB)")
+        if q.get("done"):
+            RELAY["done"] = True
+        self.close_connection = False
+        self.send_json(200, {"ok": True})
+
     def listen_phone(self):
         """Mostra de la telefon (WAV, 10-15 s), cu locul in ?loc= si cheia in X-Token. Raspunde cu piesa recunoscuta."""
         loc = parse_qs(urlparse(self.path).query).get("loc", [""])[0].strip()
@@ -1058,7 +1132,7 @@ def main():
     tv = [] if args.no_tv else tv_channels()
     for st in tv:
         threading.Thread(target=m.listen_tv, args=(st,), daemon=True).start()
-    print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, 10 s la fiecare 30 s, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
+    print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, cate 10 s pe rand, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
     threading.Thread(target=adb_reverse, daemon=True).start()
     print(f"Telefon: adresa http://<IP-ul laptopului>:{args.port}, cheia {TOKEN}" + ("" if args.host != "127.0.0.1" else " (porneste cu --host 0.0.0.0 ca sa fie vizibil in retea)"))
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()

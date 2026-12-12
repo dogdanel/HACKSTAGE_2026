@@ -14,7 +14,7 @@ RUN pip install --no-cache-dir -r amprenta-req.txt -r studio-req.txt \
 
 COPY . .
 
-ENV PYTHONUTF8=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PARALLEL=40
+ENV PYTHONUTF8=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PARALLEL=60
 WORKDIR /app/amprenta
 # PORT il da Railway; AMPRENTA_TOKEN (cheia telefoanelor) si AMPRENTA_ADMIN (parola panoului) vin din Variables
 # clipurile Studio stau tot in volum, ca sa nu se piarda la fiecare redeploy
