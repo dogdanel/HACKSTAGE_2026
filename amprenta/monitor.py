@@ -6,7 +6,9 @@ Uz:
   python monitor.py --limit 0        # toate posturile din lista (vezi README: costa banda si CPU)
   python monitor.py --refresh        # reia lista de posturi de pe radio-browser.info
 """
-import argparse, json, os, random, threading, time, urllib.request
+from collections import Counter
+from urllib.parse import urlparse, parse_qs
+import argparse, json, os, random, re, subprocess, sys, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import fp
 
@@ -84,10 +86,65 @@ def state():
         s["plays"], s["stations"] = c.execute(
             "SELECT count(*), count(DISTINCT station) FROM detections WHERE song_id=?", (s["id"],)).fetchone()
     det = [dict(zip(("ts", "station", "song_id", "score", "offset_s"), r))
-           for r in c.execute("SELECT * FROM detections ORDER BY ts DESC LIMIT 60")]
+           for r in c.execute("SELECT * FROM detections WHERE ts > ? ORDER BY ts DESC LIMIT 500", (time.time() - 7200,))]
     sts = [dict(zip(("name", "url", "ts", "ok", "note"), r))
            for r in c.execute("SELECT * FROM station_status ORDER BY station")]
-    return {"now": time.time(), "songs": songs, "detections": det, "stations": sts}
+    return {"now": time.time(), "songs": songs, "detections": det, "stations": sts, "jobs": list(JOBS.values())}
+
+
+def song_stats(song_id, t_from, t_to):
+    """Statistici pentru o piesa intr-o perioada: posturi descrescator, serie in timp, trend fata de perioada anterioara."""
+    from datetime import datetime
+    c = fp.db()
+    span = t_to - t_from
+    rows = c.execute("SELECT ts, station FROM detections WHERE song_id=? AND ts>=? AND ts<?", (song_id, t_from, t_to)).fetchall()
+    prev = c.execute("SELECT station, count(*) FROM detections WHERE song_id=? AND ts>=? AND ts<? GROUP BY station",
+                     (song_id, t_from - span, t_from)).fetchall()
+    prev_by = dict(prev)
+    prev_total = sum(prev_by.values())
+    by = Counter(st for _, st in rows)
+    stations = [{"station": st, "plays": n, "prev": prev_by.get(st, 0)} for st, n in by.most_common()]
+    # serie: pe ore pana la 2 zile, altfel pe zile (ora locala a laptopului = Europe/Bucharest)
+    hourly = span <= 2 * 86400
+    step = 3600 if hourly else 86400
+    if hourly:
+        start = t_from - t_from % 3600
+    else:
+        d0 = datetime.fromtimestamp(t_from).replace(hour=0, minute=0, second=0, microsecond=0)
+        start = d0.timestamp()
+    n = max(1, int((t_to - start + step - 1) // step))
+    series = [{"t": start + i * step, "plays": 0} for i in range(n)]
+    for ts, _ in rows:
+        i = int((ts - start) // step)
+        if 0 <= i < n:
+            series[i]["plays"] += 1
+    total = len(rows)
+    if total == 0 and prev_total == 0:
+        trend = "fara date"
+    elif prev_total == 0:
+        trend = "nou"
+    else:
+        ch = (total - prev_total) / prev_total
+        trend = "in crestere" if ch >= 0.2 else "in scadere" if ch <= -0.2 else "stabil"
+    assert sum(x["plays"] for x in series) == total == sum(by.values())
+    return {"song_id": song_id, "from": t_from, "to": t_to, "total": total, "prev_total": prev_total,
+            "change_pct": None if prev_total == 0 else round(100 * (total - prev_total) / prev_total),
+            "trend": trend, "bucket": "ora" if hourly else "zi", "series": series, "stations": stations}
+
+
+JOBS = {}   # piese in curs de amprentare, pornite din interfata
+YT = re.compile(r"^https://(www\.|m\.)?(youtube\.com/watch\?v=|youtu\.be/)[\w-]{11}([&?][\w=&%.-]*)?$")
+
+
+def add_song(url, artist, title):
+    key = str(time.time())
+    JOBS[key] = {"title": title, "artist": artist, "status": "se descarca si se amprenteaza"}
+    r = subprocess.run([sys.executable, os.path.join(fp.HERE, "fp.py"), "add", url, "--artist", artist, "--title", title],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode:
+        JOBS[key]["status"] = "esuat: " + (r.stderr.strip().splitlines() or ["eroare necunoscuta"])[-1][:160]
+        time.sleep(30)
+    JOBS.pop(key, None)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -95,8 +152,17 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=os.path.join(fp.HERE, "static"), **k)
 
     def do_GET(self):
-        if self.path.startswith("/api/state"):
-            body = json.dumps(state()).encode()
+        if self.path.startswith("/api/state") or self.path.startswith("/api/song?"):
+            if self.path.startswith("/api/song?"):
+                q = parse_qs(urlparse(self.path).query)
+                try:
+                    sid, a, b = int(q["id"][0]), float(q["from"][0]), float(q["to"][0])
+                    assert 0 < b - a <= 366 * 86400
+                except (KeyError, ValueError, AssertionError):
+                    return self.send_error(400, "id, from si to (secunde epoch) sunt obligatorii")
+                body = json.dumps(song_stats(sid, a, b)).encode()
+            else:
+                body = json.dumps(state()).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -104,6 +170,21 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
         else:
             super().do_GET()
+
+    def do_POST(self):
+        # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
+        if self.path != "/api/songs" or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            return self.send_error(400)
+        try:
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))
+            url, artist, title = (str(d.get(k, "")).strip() for k in ("url", "artist", "title"))
+        except (ValueError, AttributeError):
+            return self.send_error(400)
+        if not YT.match(url) or not (0 < len(artist) <= 120 and 0 < len(title) <= 120):
+            return self.send_error(422, "Link YouTube, artist si titlu sunt obligatorii")
+        threading.Thread(target=add_song, args=(url, artist, title), daemon=True).start()
+        self.send_response(202)
+        self.end_headers()
 
     def log_message(self, *a):
         pass

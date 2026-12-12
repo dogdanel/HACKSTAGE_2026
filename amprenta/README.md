@@ -16,6 +16,16 @@ Dashboard: http://localhost:8040
 
 Pe Windows, setează `$env:PYTHONUTF8 = "1"` înainte, pentru diacritice.
 
+## Interfața
+
+- **Ultimele 2 ore, pe piese**: fiecare piesă cu imaginea amprentei (spectrograma și vârfurile după care e recunoscută). Fiecare linie verde pe bandă e o difuzare.
+- **Difuzări găsite**: jurnalul live, cu postul, ora și secunda din piesă.
+- **Panoul piesei** (click pe o piesă): posturile care au difuzat-o, ordonate după numărul de difuzări, cu diferența față de perioada anterioară. Perioade: azi, 24 h, 7 zile, 30 zile sau o zi aleasă. Graficul în timp e pe ore până la 2 zile și pe zile peste. Trendul compară perioada cu cea de aceeași lungime dinainte: „în creștere” de la +20%, „în scădere” de la −20%, „nou” dacă înainte n-a rulat deloc.
+- **Adaugă piesă**: link YouTube, artist și titlu. Piesa intră în căutare în cel mult 30 s.
+- Animațiile (Motion 12, inclus local în `static/vendor/`) apar doar la date noi: rândul care intră în jurnal, linia nouă pe bandă, cifra care se schimbă. Se opresc când sistemul cere mișcare redusă.
+
+API local: `GET /api/state`, `GET /api/song?id=&from=&to=` (secunde epoch), `POST /api/songs` (JSON, doar linkuri YouTube).
+
 ## Cum funcționează
 
 1. **Amprenta** (`fp.py`): audio mono la 11.025 Hz, apoi spectrogramă. Pe ea se caută vârfurile locale, cele mai puternice 25 pe secundă (constelația). Fiecare vârf se leagă de următoarele 6, iar o pereche devine un hash din frecvența 1, frecvența 2 și distanța în timp. Metoda e cea publicată de Wang în 2003, adică algoritmul de bază din Shazam.

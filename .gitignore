@@ -7,3 +7,5 @@ amprenta/static/fp/
 *.m4a
 *.mp4
 __pycache__/
+.taste-skill/
+amprenta/.taste-skill/

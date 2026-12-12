@@ -148,13 +148,14 @@ def fingerprint_png(S, p, path, seconds=20):
     sx, sy = W / max(n, 1), H / (FMAX - FMIN)
     for t, f in p[p[:, 0] < n]:
         x, yy = t * sx, H - f * sy
-        d.ellipse((x - 2, yy - 2, x + 2, yy + 2), fill=(255, 70, 90))
+        d.ellipse((x - 2, yy - 2, x + 2, yy + 2), fill=(198, 242, 78))
     img.save(path)
 
 
 def youtube_audio(url, tmp):
-    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "-f", "bestaudio", "-x", "--audio-format", "m4a",
-                    "-o", os.path.join(tmp, "a.%(ext)s"), url], check=True)
+    # fara -x: ffmpeg citeste direct webm/m4a; node rezolva provocarile JS ale YouTube
+    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--js-runtimes", "node",
+                    "-f", "bestaudio", "-o", os.path.join(tmp, "a.%(ext)s"), url], check=True)
     return glob.glob(os.path.join(tmp, "a.*"))[0]
 
 
