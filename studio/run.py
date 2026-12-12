@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from canvas import detect_bars, find_face_x, make_canvas, video_duration
+from canvas import detect_bars, find_framing, make_canvas, video_duration
 from download import download
 from captions import to_markdown, write_captions
 from carousel import make_carousel
@@ -71,10 +71,10 @@ def main(inp, out_root, start=None):
         bars = detect_bars(f["video"], vstart)
         if bars:
             print(f"bare (negre/albe) scoase: păstrez crop={bars}")
-        face_x = find_face_x(f["video"], vstart, hook["length"], bars)
-        print(f"încadrare: {'pe fața artistului (x=' + format(face_x, '.2f') + ')' if face_x is not None else 'centru (nicio față clară)'}")
-        make_canvas(f["video"], out / "canvas.mp4", vstart, bars, face_x)
-        make_ugc(f["video"], out / "hook.wav", f["lyrics"], out / "ugc.mp4", hook["start"], vstart, bars, face_x)
+        framing = find_framing(f["video"], vstart, hook["length"], bars)
+        print("încadrare: " + ("urmărește artistul (Kalman, pe fiecare shot)" if framing else "centru (nicio față clară)"))
+        make_canvas(f["video"], out / "canvas.mp4", vstart, bars, framing)
+        make_ugc(f["video"], out / "hook.wav", f["lyrics"], out / "ugc.mp4", hook["start"], vstart, bars, framing)
     if f["cover"] and f["lyrics"]:
         make_carousel(f["cover"], f["lyrics"], out)
     (out / "hook.json").write_text(json.dumps(hook))
@@ -105,5 +105,9 @@ if __name__ == "__main__":
     ap.add_argument("--output", type=Path, default=HERE / "output")
     a = ap.parse_args()
     if a.url:
-        download(a.url, a.input)
+        try:
+            download(a.url, a.input)
+        except Exception as e:  # yt_dlp.DownloadError și erorile de rețea
+            sys.exit(f"\n! Descărcarea a eșuat: {str(e).splitlines()[-1][:200]}\n"
+                     "  Rulează din nou aceeași comandă: continuă de unde a rămas.")
     main(a.input, a.output, a.start)
