@@ -109,6 +109,27 @@ def _cover(x):
     return {"width": w, "height": h, "format": fmt}
 
 
+def _url(*hosts):
+    """Link https; cu hosts, doar de pe acele domenii (sau subdomenii, ex. music.amazon.de)."""
+    def v(x):
+        m = re.fullmatch(r"https://([^/\s?#]+)(?:[/?#]\S*)?", str(x).strip())
+        host = m and m.group(1).lower()
+        if not host or (hosts and not any(host == h or host.endswith("." + h) for h in hosts)):
+            raise ValueError("link invalid" + (f": trebuie să fie de pe {', '.join(hosts)}" if hosts else
+                                               ", trebuie să înceapă cu https://"))
+        return str(x).strip()
+    return v
+
+
+def _pattern(regex, what):
+    def v(x):
+        x = str(x).strip()
+        if not re.fullmatch(regex, x):
+            raise ValueError(f"{what} invalid")
+        return x
+    return v
+
+
 # (key, categorie, obligatoriu, validator). Un câmp obligatoriu e „gata” când are o valoare validă (bool: True).
 FIELDS = [
     ("distributor", "Distribuitor", True, _choice(DISTRIBUTORS)),
@@ -130,6 +151,20 @@ FIELDS = [
     ("credidam", "Drepturi", False, _bool),
     ("content_id", "Drepturi", False, _bool),
     ("uncleared_samples", "Drepturi", False, _bool),
+    ("artist", "Smart link", False, _text),
+    ("cover_url", "Smart link", False, _url()),
+    ("preview_url", "Smart link", False, _url()),  # 15-30s încărcate de artist, pentru pagina de pre-save
+    ("presave_spotify", "Smart link", False, _url()),  # link-ul de pre-save de la distribuitor
+    ("presave_apple", "Smart link", False, _url("music.apple.com")),
+    ("spotify", "Smart link", False, _url("open.spotify.com")),
+    ("apple_music", "Smart link", False, _url("music.apple.com")),
+    ("youtube_music", "Smart link", False, _url("music.youtube.com")),
+    ("deezer", "Smart link", False, _url("deezer.com", "deezer.page.link")),
+    ("tidal", "Smart link", False, _url("tidal.com")),
+    ("amazon_music", "Smart link", False, _url("music.amazon.com", "music.amazon.de", "music.amazon.co.uk")),
+    ("meta_pixel", "Smart link", False, _pattern(r"\d{15,16}", "Meta Pixel ID")),
+    ("tiktok_pixel", "Smart link", False, _pattern(r"[A-Z0-9]{20}", "TikTok Pixel ID")),
+    ("google_analytics", "Smart link", False, _pattern(r"G-[A-Z0-9]{6,12}", "Google Analytics ID (G-...)")),
 ]
 _FIELD = {k: (cat, req, v) for k, cat, req, v in FIELDS}
 

@@ -2,6 +2,7 @@
 import json
 
 from planner import MILESTONES, alerts, checklist, complete, new_release, progress, set_field, timeline
+from smartlink import add_fan, page, reserve_slug, stats, track_click
 
 
 def raises(fn, *args):
@@ -59,7 +60,43 @@ def main():
 
     assert json.loads(json.dumps(full)) == full  # site-ul îl poate salva ca JSON
     assert len(checklist(full)) > 10 and r["vault"] == {"title": "Piesa"}  # funcțiile nu modifică originalul
+    smart_link()
     print("OK")
+
+
+def smart_link():
+    r = new_release("Vară în București", "2027-03-05")
+    assert raises(reserve_slug, r)  # fără artist
+    r = set_field(r, "artist", "Ana Mă")
+    assert reserve_slug(r)["slug"] == "ana-ma/vara-in-bucuresti"
+    r = reserve_slug(r, taken={"ana-ma/vara-in-bucuresti", "ana-ma/vara-in-bucuresti-2"})
+    assert r["slug"] == "ana-ma/vara-in-bucuresti-3"
+    assert raises(set_field, r, "spotify", "https://deezer.com/track/1") and raises(set_field, r, "tidal", "http://tidal.com/x")
+    assert raises(set_field, r, "meta_pixel", "abc")
+
+    assert page(r, "2027-02-01")["mode"] == "soon"
+    r = set_field(r, "presave_spotify", "https://distrokid.com/hyperfollow/ana/vara")
+    assert page(r, "2027-02-01")["mode"] == "soon"  # încă fără ISRC/UPC
+    for k, v in [("isrc", "RO-A1B-27-00001"), ("preview_url", "https://cdn.app.ro/p.mp3"), ("meta_pixel", "1234567890123456"),
+                 ("spotify", "https://open.spotify.com/track/abc"), ("amazon_music", "https://music.amazon.de/albums/x")]:
+        r = set_field(r, k, v)
+    pre = page(r, "2027-03-04")
+    assert pre["mode"] == "presave" and [b["platform"] for b in pre["buttons"]] == ["presave_spotify"]
+    assert pre["preview_url"] and pre["collect_email"] and pre["pixels"] == {"meta_pixel": "1234567890123456"}
+    live = page(r, "2027-03-05")  # schimbarea automată la 00:00 în Ziua Z
+    assert live["mode"] == "live" and [b["platform"] for b in live["buttons"]] == ["spotify", "amazon_music"]
+    assert live["preview_url"] is None and not live["collect_email"]
+
+    assert raises(add_fan, r, "fan@x.ro", False, "2027-02-01") and raises(add_fan, r, "nu-e-email", True, "2027-02-01")
+    r = add_fan(add_fan(r, "Fan@X.ro", True, "2027-02-01"), "fan@x.ro ", True, "2027-02-02")
+    assert r["fans"] == [{"email": "fan@x.ro", "consent_at": "2027-02-01"}]
+
+    r = track_click(track_click(track_click(r, "spotify", "RO", "instagram"), "spotify", "MD"), "amazon_music", "RO")
+    assert raises(track_click, r, "napster")
+    s = stats(r)
+    assert s["total_clicks"] == 3 and s["fans"] == 1 and list(s["platform"]) == ["spotify", "amazon_music"]
+    assert s["country"] == {"RO": 2, "MD": 1} and s["source"] == {"instagram": 1}
+    assert json.loads(json.dumps(r)) == r
 
 
 if __name__ == "__main__":
