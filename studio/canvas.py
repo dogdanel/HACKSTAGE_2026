@@ -86,7 +86,7 @@ def busiest_x(xs):
 def find_framing(src, start=0.0, seconds=15, bars=None):
     """Traiectoria crop-ului: [(t0, t1, x0, x1)] sau None dacă artistul nu apare deloc clar.
     Pe fiecare shot, fața e urmărită cu filtru Kalman + netezire (tracking.py); la tăieturi, crop-ul sare odată cu ele."""
-    from tracking import smooth_track
+    from tracking import camera_path, smooth_track
 
     samples = face_samples(src, start, seconds, bars)
     largest = lambda faces: max(faces, key=lambda f: f[1])[0]
@@ -103,7 +103,7 @@ def find_framing(src, start=0.0, seconds=15, bars=None):
             framing.append((a, b, fallback, fallback))
             continue
         # Pornim de la unde apare cel mai des cea mai mare față din shot (artistul, nu figuranții).
-        xs = smooth_track([t for t, _ in shot], [[x for x, _ in faces] for _, faces in shot], busiest_x(biggest))
+        xs = camera_path(smooth_track([t for t, _ in shot], [[x for x, _ in faces] for _, faces in shot], busiest_x(biggest)))
         ts = [t for t, _ in shot]
         framing.append((a, ts[0], xs[0], xs[0]))
         framing += [(ts[i], ts[i + 1], xs[i], xs[i + 1]) for i in range(len(ts) - 1)]

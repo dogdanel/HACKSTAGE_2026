@@ -12,7 +12,7 @@ from PIL import Image
 
 from canvas import FFMPEG, detect_bars, find_framing, make_canvas, vertical
 from carousel import best_lines
-from tracking import smooth_track
+from tracking import camera_path, smooth_track
 from hook import cut_hook
 import run
 import teaser
@@ -55,6 +55,11 @@ def check_tracking():
     assert np.mean(ratios) < 0.6, np.mean(ratios)  # cel puțin 40% mai precis decât detectorul brut
     assert abs(est[20] - truth[20]) < 0.05 and abs(est[25] - truth[25]) < 0.05  # outlier și a doua față ignorate
     assert np.abs(np.diff(est, 2)).max() < np.abs(np.diff(noisy, 2)).max() / 3  # mișcare lină, fără tremur
+    # operatorul: artist pe loc -> crop fix; artist care traversează -> crop-ul îl urmează fără să-l piardă din cadru
+    still = smooth_track(list(t), [[0.5 + v] for v in rng.normal(0, 0.03, len(t))], 0.5)
+    assert np.ptp(camera_path(still)) < 0.005, np.ptp(camera_path(still))
+    cam = camera_path(est)
+    assert np.abs(cam - truth).max() < 0.08 and np.abs(np.diff(cam, 2)).max() <= np.abs(np.diff(est, 2)).max() + 1e-9
 
 
 def main():
