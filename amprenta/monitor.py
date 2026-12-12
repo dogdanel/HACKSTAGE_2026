@@ -139,7 +139,7 @@ class Monitor:
         need = fp.SR * 2 * self.window
         while True:
             FREE.wait()
-            cmd = ["ffmpeg", "-v", "error", "-nostdin", "-user_agent", "Mozilla/5.0"]
+            cmd = ["ffmpeg", "-v", "error", "-nostdin", "-threads", "1", "-filter_threads", "1", "-user_agent", "Mozilla/5.0"]
             if st.get("referer"):
                 cmd += ["-referer", st["referer"]]
             cmd += ["-i", st["url"], "-vn", "-ac", "1", "-ar", str(fp.SR), "-f", "s16le", "-"]

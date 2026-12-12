@@ -23,7 +23,9 @@ FRAME_S = HOP / SR
 
 def decode(src, seconds=None, timeout=60):
     """Orice fisier sau URL (inclusiv stream radio) -> mono float32 la 11025 Hz."""
-    cmd = ["ffmpeg", "-v", "error", "-nostdin"]
+    # un fir per ffmpeg: implicit ia cate unul pe procesor (48 pe Railway) si 60 de capturi depasesc limita de 1000
+    # de fire a containerului ("pthread_create() failed"); pentru 10 s de audio un fir ajunge
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-threads", "1", "-filter_threads", "1"]
     if src.startswith("http"):
         cmd += ["-reconnect", "1", "-rw_timeout", "8000000", "-user_agent", "Mozilla/5.0"]
     cmd += ["-i", src]
