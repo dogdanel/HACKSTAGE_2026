@@ -390,6 +390,13 @@ main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
 .lv-head:hover b { color:var(--gold); }
 .lv-head small, .cap small { display:block; color:var(--muted); font-size:13px; margin-top:4px; }
 .lv-kpis { margin-bottom:8px; }
+.lv3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-bottom:18px; }
+.lv3 button { display:block; text-align:left; padding:0; background:var(--raised); border:1.5px solid transparent; color:inherit; font:inherit; cursor:pointer; }
+.lv3 button:hover, .lv3 button:focus-visible { border-color:var(--faint); outline:none; }
+.lv3 button[aria-pressed="true"] { border-color:var(--gold); }
+.lv3 img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; }
+.lv3 b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font:600 13px/1.3 var(--body); margin:8px 9px 4px; }
+.lv3 small { display:block; color:var(--muted); font-size:12px; margin:0 9px 9px; }
 .lv-per { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .lv-per select { height:34px; padding:0 10px; border:0; background:var(--raised); color:var(--text); font:inherit; font-size:14px; }
 #lv-plays { margin-bottom:22px; }
@@ -514,6 +521,7 @@ input[type=range]:focus-visible { outline:none; }
   <a href="#piese" data-nav="piese"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span class="lbl">Piese</span><b class="cnt num" id="nav-songs"></b></a>
   <a href="#studio" data-nav="studio"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="1"/><path d="M3 7l3-4h4L7 7M10 7l3-4h4l-3 4M17 7l3-4"/><path d="M10 11v6l5-3z"/></svg><span class="lbl">Studio de conținut</span></a>
   <a href="#lansare" data-nav="lansare"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/></svg><span class="lbl">Lansare</span></a>
+  <a href="#zone" data-nav="zone"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7z"/></svg><span class="lbl">Zone fierbinți</span></a>
   <a href="#fani" data-nav="fani"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/><path d="M12 15.5l-3-3a1.8 1.8 0 0 1 3-2 1.8 1.8 0 0 1 3 2z"/></svg><span class="lbl">Fani</span></a>
   <a href="#posturi" data-nav="posturi"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="11" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 6.4M7.8 14.2a6 6 0 0 1 0-6.4M19 5a10 10 0 0 1 0 12M5 17A10 10 0 0 1 5 5M12 13v8"/></svg><span class="lbl">Posturi</span></a>
 </nav>
@@ -533,6 +541,7 @@ input[type=range]:focus-visible { outline:none; }
     <label>Link YouTube<input name="url" placeholder="https://www.youtube.com/watch?v=… (gol = ultimul clip de pe canalul tău)" inputmode="url" autocomplete="off"></label>
     <button class="btn">Arată datele</button>
   </form>
+  <div class="lv3" id="lv3" hidden aria-label="Ultimele tale 3 videoclipuri"></div>
   <p class="legend" id="lv-msg">Citesc clipul de pe YouTube…</p>
   <div id="lv-body" hidden>
     <a id="lv-link" class="lv-head" target="_blank" rel="noopener"><img id="lv-img" alt=""><div><b id="lv-title"></b><small id="lv-date"></small></div></a>
@@ -540,11 +549,6 @@ input[type=range]:focus-visible { outline:none; }
     <h3 class="p-sec lv-per">Difuzări radio/TV <select id="lv-per" aria-label="Perioada difuzărilor"><option value="1">ultima oră</option><option value="6">ultimele 6 ore</option>
       <option value="24" selected>ultima zi</option><option value="168">ultima săptămână</option><option value="720">ultima lună</option></select></h3>
     <div id="lv-plays"></div>
-    <h3 class="p-sec">Zone fierbinți<span class="tip" tabindex="0" role="note" aria-label="Unde dau oamenii replay (Cele mai redate, de pe YouTube)" data-tip="Unde dau oamenii replay (Cele mai redate, de pe YouTube)">!</span></h3>
-    <svg class="heat" id="lv-heat" viewBox="0 0 1000 140" preserveAspectRatio="none" role="img" aria-label="Cât de des e reascultată fiecare parte a clipului"></svg>
-    <div class="heat-ax num" id="lv-ax"></div>
-    <p id="lv-peak"></p>
-    <div class="row" id="lv-act"></div>
   </div>
 </section>
 <aside class="dash-r">
@@ -653,6 +657,16 @@ input[type=range]:focus-visible { outline:none; }
   </form>
   <p id="rel-msg" class="err" role="status"></p>
   <div id="rel-list"></div>
+</section>
+</div>
+<div class="view" data-view="zone" hidden>
+<section class="block" aria-labelledby="h-zone">
+  <h2 id="h-zone">Zone fierbinți<span class="tip" tabindex="0" role="note" aria-label="Unde dau oamenii replay (Cele mai redate, de pe YouTube) sau, din piesa încărcată, momentul cel mai puternic" data-tip="Unde dau oamenii replay (Cele mai redate, de pe YouTube) sau, din piesa încărcată, momentul cel mai puternic">!</span></h2>
+  <div class="row"><label class="btn" style="cursor:pointer">Încarcă MP3-ul<input type="file" id="lv-heatfile" hidden accept=".mp3,.wav,.m4a,.flac,.ogg,.mp4,.mov,.m4v,.webm,.mkv,audio/*,video/*"></label></div>
+    <svg class="heat" id="lv-heat" viewBox="0 0 1000 140" preserveAspectRatio="none" role="img" aria-label="Cât de des e reascultată fiecare parte a clipului"></svg>
+    <div class="heat-ax num" id="lv-ax"></div>
+    <p id="lv-peak">Încarcă MP3-ul și găsesc momentul cel mai puternic, după energie, ritm și repetare.</p>
+    <div class="row" id="lv-act"></div>
 </section>
 </div>
 <div class="view" data-view="fani" hidden>
@@ -1081,7 +1095,25 @@ function maybeLatest() {
   $("lv-src").textContent = pick ? "linkul ales de tine" : mine ? "de pe canalul tău" : demo ? "demo: " + demo.title : "";
   $("lv-form").url.value = localStorage.lvUrl || "";
   if (!vid) { $("lv-msg").textContent = "Conectează-te cu Google sau urmărește o piesă cu link YouTube."; return; }
+  lv3(meData.logged_in ? (meData.videos || []).slice(0, 3) : [], vid);
   loadLatest(vid);
+}
+// conectat la Google: ultimele 3 clipuri ale canalului, cu cifrele lor; un clic arata detaliile complete dedesubt
+function lv3(vids, active) {
+  const el = $("lv3"), n = v => v == null ? "–" : Number(v).toLocaleString("ro-RO");
+  el.hidden = !vids.length;
+  el.innerHTML = vids.map(v => `<button type="button" data-v="${esc(v.id)}" aria-pressed="${v.id === active}">
+    <img src="${esc(v.thumbnail || `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`)}" alt=""><b>${esc(v.title)}</b>
+    <small id="lv3-${esc(v.id)}">${esc(new Date(v.published).toLocaleDateString("ro-RO"))}</small></button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => {
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    loadLatest(b.dataset.v);
+  });
+  vids.forEach(async v => {
+    const d = await fetch("/api/video?id=" + encodeURIComponent(v.id)).then(r => r.ok ? r.json() : null).catch(() => null);
+    const sm = document.getElementById("lv3-" + v.id);
+    if (d && sm) sm.textContent = `${n(d.views)} vizualizări · ${n(d.likes)} aprecieri · ${n(d.comments)} comentarii`;
+  });
 }
 const ytId = u => (u.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/) || [])[1];
 $("lv-form").onsubmit = e => {
@@ -1151,18 +1183,21 @@ function studioAsk(start) {
   $("st-msg").textContent = "Încarcă videoclipul sau piesa de pe calculator, apoi apasă Generează." + (start ? ` Refrenul l-am pus la ${start}.` : "");
   f.video.focus();
 }
+let lastHeat = null;
+$("lv-heatfile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = "";   // acelasi fisier se poate alege din nou
+  const r = await heatFromFile(f), [d, vid] = lastHeat || [{}, null];
+  if (r.heatmap) drawHeat({...d, heatmap: r.heatmap, duration: r.duration, hook: r.hook, fromFile: f.name}, vid);
+  else $("lv-peak").textContent = r.error || "Nu am putut analiza fișierul.";
+};
 function drawHeat(d, vid) {
   const h = d.heatmap || [], dur = d.duration || (h.length ? h[h.length - 1][1] : 0), svg = $("lv-heat");
-  if (!h.length || !dur) {   // rezerva: zona din audio, din fisierul de pe calculator
-    svg.innerHTML = ""; $("lv-ax").innerHTML = "";
-    $("lv-peak").textContent = "YouTube nu dă „Cele mai redate” pentru clipul ăsta. Încarcă piesa sau videoclipul de pe calculator și găsesc eu momentul cel mai puternic, după energie, ritm și repetare.";
-    $("lv-act").innerHTML = `<label class="btn" style="cursor:pointer">Alege fișierul<input type="file" id="lv-heatfile" hidden accept=".mp3,.wav,.m4a,.flac,.ogg,.mp4,.mov,.m4v,.webm,.mkv,.avi,.mpg,.mpeg,.wmv,.flv,.3gp,.ts,.mts,audio/*,video/*"></label>`;
-    $("lv-heatfile").onchange = async e => {
-      const f = e.target.files[0]; if (!f) return;
-      const r = await heatFromFile(f);
-      if (r.heatmap) drawHeat({...d, heatmap: r.heatmap, duration: r.duration, hook: r.hook, fromFile: f.name}, vid);
-      else $("lv-peak").textContent = r.error || "Nu am putut analiza fișierul.";
-    };
+  lastHeat = [d, vid];
+  if (!h.length || !dur) {
+    svg.innerHTML = ""; $("lv-ax").innerHTML = ""; $("lv-act").innerHTML = "";
+    $("lv-peak").textContent = vid ? "YouTube nu dă „Cele mai redate” pentru clipul ăsta. Încarcă MP3-ul și găsesc eu momentul cel mai puternic, după energie, ritm și repetare."
+      : "Încarcă MP3-ul și găsesc momentul cel mai puternic, după energie, ritm și repetare.";
     return;
   }
   const X = t => +(1000 * t / dur).toFixed(1), Y = v => +(146 - v * 134).toFixed(1);
@@ -1191,7 +1226,7 @@ function drawHeat(d, vid) {
     : `Cel mai reascultat moment: <b class="num">${mss(a)}–${mss(b)}</b>. Acolo dau oamenii înapoi: e hook-ul pentru clipuri.`;
   $("lv-act").innerHTML = `<button class="btn" id="lv-studio">Fă clipuri din momentul ăsta</button><button class="btn quiet" id="lv-fani">Ce spun fanii</button>`;
   $("lv-studio").onclick = () => studioAsk(mss(a));
-  $("lv-fani").onclick = () => { $("fp-form").url.value = "https://www.youtube.com/watch?v=" + vid; location.hash = "#fani"; $("fp-form").requestSubmit(); };
+  if (!vid) $("lv-fani").remove(); else $("lv-fani").onclick = () => { $("fp-form").url.value = "https://www.youtube.com/watch?v=" + vid; location.hash = "#fani"; $("fp-form").requestSubmit(); };
 }
 
 // cont Google: poza si numele canalului
@@ -1458,13 +1493,14 @@ form.onsubmit = async e => {
   $("go").disabled = false;
 };
 // navigare ca in YouTube Studio: o singura vedere odata, aleasa din bara laterala (si pastrata in adresa, #piese etc.)
-const VIEWS = ["panou", "piese", "studio", "lansare", "fani", "posturi"];
+const VIEWS = ["panou", "piese", "studio", "lansare", "zone", "fani", "posturi"];
 function showView() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "panou";
   document.querySelectorAll(".view").forEach(el => el.hidden = el.dataset.view !== v);
   document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "panou" && window.renderDemo) renderDemo();
   if (v === "lansare") loadReleases();  // graficul si harta se deseneaza corect doar cand sunt vizibile
+  if (v === "zone" && lastHeat) drawHeat(...lastHeat);   // animatia porneste cand tabul e vizibil
   scrollTo(0, 0);
 }
 // Lansare: planificatorul lui Bogdan (planner/); serverul valideaza si intoarce mesajele in romana
