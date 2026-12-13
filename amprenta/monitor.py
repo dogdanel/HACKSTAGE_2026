@@ -276,6 +276,14 @@ def delete_song(sid):
     return True
 
 
+def fail_reason(out):
+    """Motivul pentru card din iesirea lui fp.py: linia ERROR a lui yt-dlp, nu coada traceback-ului."""
+    err = [l[6:].strip() for l in out if l.startswith("ERROR:")]
+    if any("not a bot" in l for l in err):   # YouTube blocheaza serverele (Railway); laptopul nu e blocat
+        return "YouTube blochează descărcarea pe server; încarcă fișierul MP3 al piesei în loc de link"
+    return (err or [l for l in out if not l.startswith(("Traceback", "File ", "raise ", "^"))] or ["eroare necunoscuta"])[-1]
+
+
 def add_song(url, artist, title, source=None):
     key = str(time.time())
     JOBS[key] = {"title": title, "artist": artist, "status": "se descarca si se amprenteaza", "step": "", "since": time.time(), "log": []}
@@ -295,7 +303,7 @@ def add_song(url, artist, title, source=None):
             del JOBS[key]["log"][:-60]
     pause(key, False)
     if p.wait():
-        JOBS[key]["status"] = "esuat: " + (out or ["eroare necunoscuta"])[-1][:160]
+        JOBS[key]["status"] = "esuat: " + fail_reason(out)[:160]
         time.sleep(30)
     JOBS.pop(key, None)
 

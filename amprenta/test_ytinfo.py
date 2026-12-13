@@ -115,3 +115,12 @@ assert not m.Handler.admin(FakeReq())
 assert not m.Handler.admin(FakeReq(f"{google_login.cookie_name(m.PORT)}=sid-falsificat"))
 del os.environ["AMPRENTA_ADMIN"]
 print("ok admin google")
+
+# piesa noua din link: motivul esecului pe card, nu coada traceback-ului
+bot = ["[youtube] x: Downloading webpage", "ERROR: [youtube] x: Sign in to confirm you’re not a bot. Use --cookies",
+       "Traceback (most recent call last):", "subprocess.CalledProcessError: Command '['python', '-m', 'yt_dlp'"]
+assert "încarcă fișierul" in m.fail_reason(bot)
+assert m.fail_reason(["ERROR: [youtube] x: Video unavailable", "Traceback (most recent call last):", "raise X"]) == "[youtube] x: Video unavailable"
+assert m.fail_reason(["audio prea scurt sau nedecodabil: a.mp3"]) == "audio prea scurt sau nedecodabil: a.mp3"
+assert m.fail_reason([]) == "eroare necunoscuta"
+print("ok motiv esec")
