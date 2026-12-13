@@ -930,6 +930,11 @@ function render(s) {
     ? `Ultima: <b>${esc((byId[last.song_id] || {}).title || "")}</b> pe <b>${esc(nm(last.station))}</b> la ${hhmm(last.ts)}. ${det.length === 1 ? "O difuzare" : det.length + " difuzări"} pe ${plural(new Set(det.map(d => d.station)).size, "un post", "posturi")} în ultimele 2 ore.`
     : s.stations.length ? `Nicio piesă de-a noastră pe ${ok.length} posturi ascultate în ultimele 2 ore.` : "Aștept primele mostre de pe posturi.";
   const lx = last && byId[last.song_id];
+  // tabloul urmeaza ultima captura: cand se aude alta piesa (cu clip), cardul din stanga trece pe clipul ei
+  if (lvStarted && lvAuto && lx && lx.yt && lx.yt !== lvAuto && !sessionStorage.lvUrl) {
+    lvAuto = lx.yt; $("lv-src").textContent = "ultima piesă prinsă la radio/TV";
+    lv3((meData.videos || []).slice(0, 3), lx.yt); loadLatest(lx.yt);
+  }
   $("cap").innerHTML = last ? `<div class="cap${lx && lx.yt ? "" : " noimg"}">${lx && lx.yt ? `<img src="https://i.ytimg.com/vi/${esc(lx.yt)}/mqdefault.jpg" alt="">` : ""}
       <div><b>${esc(lx ? lx.title : "piesă ștearsă")}</b><small>${esc(lx ? lx.artist : "")}</small>
       <small>pe <b>${esc(nm(last.station))}</b>, la ${hhmm(last.ts)} (acum ${Math.max(1, Math.round((s.now - last.ts) / 60))} min)</small>
@@ -1093,7 +1098,7 @@ $("p-day").onchange = e => {
 setInterval(() => loadPanel(false), 5000);
 
 // Tablou de bord: ultimul videoclip (de pe canalul tau sau, fara login, piesa demo „Absența Ta”) cu zonele de replay
-let meData = null, lvStarted = false;
+let meData = null, lvStarted = false, lvAuto = null;
 function maybeLatest() {
   if (lvStarted || !meData || !lastState) return;  // astept si contul, si lista de piese
   lvStarted = true;
@@ -1101,8 +1106,12 @@ function maybeLatest() {
   const songs = lastState.songs.filter(x => x.yt), demo = songs.find(x => /absen/i.test(x.title)) || songs[0];
   delete localStorage.lvUrl;   // linkul ales nu mai ramane salvat: la deschidere apare mereu ultimul clip al canalului
   const pick = ytId(sessionStorage.lvUrl || "");  // linkul ales in pagina are prioritate pana inchizi tabul
-  const vid = pick || (mine ? mine.id : demo && demo.yt);
-  $("lv-src").textContent = pick ? "linkul ales de tine" : mine ? (meData.logged_in ? "de pe canalul tău" : "ultimul clip de pe " + (meData.channel || "canal")) : demo ? "demo: " + demo.title : "";
+  // ultima piesa prinsa la radio/TV (ca in cardul "Ultima captura"), daca are clip YouTube
+  const det = lastState.detections || [], capSong = det.length && lastState.songs.find(x => x.id === det[0].song_id && x.yt);
+  const cap = capSong ? capSong.yt : null;
+  const vid = pick || cap || (mine ? mine.id : demo && demo.yt);
+  lvAuto = !pick && cap ? cap : null;
+  $("lv-src").textContent = pick ? "linkul ales de tine" : cap ? "ultima piesă prinsă la radio/TV" : mine ? (meData.logged_in ? "de pe canalul tău" : "ultimul clip de pe " + (meData.channel || "canal")) : demo ? "demo: " + demo.title : "";
   $("lv-form").url.value = sessionStorage.lvUrl || "";
   if (!vid) { $("lv-msg").textContent = "Conectează-te cu Google sau urmărește o piesă cu link YouTube."; return; }
   lv3((meData.videos || []).slice(0, 3), vid);
