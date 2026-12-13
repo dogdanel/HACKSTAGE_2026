@@ -1,7 +1,7 @@
 """Test: videoclipul piesei urcat din pagina, in formatele folosite azi. Uz: python test_video_upload.py
 Clipul vine ca fisier brut la /api/studio/video, apoi Studio il primeste mereu ca MP4 H.264 (cel H.264 din MP4 ramane
 neatins), iar daca nu s-a urcat si piesa, sunetul se ia din clip. Fara retea; foloseste ffmpeg-ul din PATH."""
-import json, os, shutil, subprocess, tempfile, threading, urllib.error, urllib.request
+import json, os, shutil, subprocess, tempfile, threading, time, urllib.error, urllib.request
 from http.server import ThreadingHTTPServer
 import monitor
 
@@ -104,13 +104,26 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert heat("text.txt", b"abc")[0] == 415 and heat("a.mp3", b"abc", "application/json")[0] == 400
     assert heat("gol.mp3", b"nu e audio")[0] == 422
     print("zone fierbinti din fisier: varf la", peak[0], "s, hook", h["hook"])
-    # doar fisiere de pe calculator: un link YouTube singur nu mai porneste Studio
+    # fara releu: un link YouTube singur nu porneste Studio (YouTube blocheaza serverul)
     req = urllib.request.Request(url + "/api/studio", data=json.dumps({"url": "https://www.youtube.com/watch?v=CqnhdBrzbCY",
                                  "greutati": [1, 0, 0]}).encode(), headers={"Content-Type": "application/json"}, method="POST")
     try:
         urllib.request.urlopen(req, timeout=10); raise AssertionError("trebuia 422")
     except urllib.error.HTTPError as e:
         assert e.code == 422 and not monitor.studio_job["running"]
+    # cu releul pornit (un laptop a intrebat de curand), linkul YouTube porneste iar Studio
+    st = lambda: json.load(urllib.request.urlopen(url + "/api/relay/status", timeout=10))
+    assert st() == {"online": False}
+    monitor.RELAY["seen"] = time.time()
+    assert st() == {"online": True}
+    ran, real_run = [], monitor.run_studio
+    monitor.run_studio = lambda *a: ran.append(a) or monitor.studio_job.update(running=False)
+    assert urllib.request.urlopen(req, timeout=10).status == 202
+    for _ in range(50):
+        if ran: break
+        time.sleep(0.1)
+    assert ran[0][0] == "https://www.youtube.com/watch?v=CqnhdBrzbCY", ran
+    monitor.run_studio, monitor.RELAY["seen"] = real_run, 0.0
     # dupa o repornire, panoul arata ultimul rezultat de pe disc (exemplul), nu un Studio gol
     old_out, monitor.STUDIO_OUT = monitor.STUDIO_OUT, os.path.join(d, "out")
     for name, t in (("Vechi", 100), ("Nou", 200), ("Fara clipuri", 300)):

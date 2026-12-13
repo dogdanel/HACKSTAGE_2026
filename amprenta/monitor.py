@@ -678,7 +678,13 @@ def data_url(value, magic, max_mb):
 
 
 # ---------- releul YouTube: YouTube blocheaza serverele (Railway), asa ca un laptop cu releu.py descarca clipul si il urca aici ----------
-RELAY = {"url": None, "done": False, "err": None}   # cererea in asteptare; o singura piesa odata, ca Studio
+RELAY = {"url": None, "done": False, "err": None, "seen": 0.0}   # cererea in asteptare; o singura piesa odata, ca Studio
+RELAY_ONLINE_SEC = 20                               # releul intreaba la 3 s; fara semn de atata timp e oprit
+
+
+def relay_online():
+    """Un laptop cu releu.py a intrebat serverul de curand: Studio poate primi iar linkuri YouTube."""
+    return time.time() - RELAY["seen"] < RELAY_ONLINE_SEC
 RELAY_MAX = 400 * 2**20                             # cat poate avea un fisier urcat de releu
 
 
@@ -1157,7 +1163,10 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/api/relay":   # releul intreaba ce clip are de adus
             if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
                 return self.send_error(403, "cheie gresita")
+            RELAY["seen"] = time.time()
             return self.send_json(200, {"url": RELAY["url"]})
+        if u.path == "/api/relay/status":   # pagina arata linkul YouTube in Studio doar cat releul e pornit
+            return self.send_json(200, {"online": relay_online()})
         if u.path == "/login":
             try:
                 return self.redirect(google_login.login_url(self.headers.get("Host", ""), PORT, self.scheme()))
@@ -1454,7 +1463,7 @@ class Handler(SimpleHTTPRequestHandler):
     def start_studio(self):
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))
-            url, start = "", str(d.get("start", "")).strip()   # doar fisiere de pe calculator: fara link YouTube
+            url, start = str(d.get("url", "")).strip(), str(d.get("start", "")).strip()
             upload = None
             if d.get("audio") or d.get("cover") or d.get("video"):
                 upload = {"cover": data_url(d.get("cover"), (b"\xff\xd8", b"\x89PNG"), 10)}
@@ -1476,14 +1485,17 @@ class Handler(SimpleHTTPRequestHandler):
             variante = d.get("variante", True) is not False   # implicit da; pagina trimite false cand bifa e scoasa
         except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
-        if not (upload and (upload.get("audio") or upload.get("video"))) or (start and not START.match(start)) \
+        has_file = bool(upload and (upload.get("audio") or upload.get("video")))
+        if not has_file and url and not relay_online():   # YouTube blocheaza serverul: linkul merge doar prin releu
+            return self.send_error(422, "Linkul YouTube merge doar cand releul e pornit; incarca videoclipul sau piesa")
+        if not (has_file or YT.match(url)) or (start and not START.match(start)) \
                 or not 1 <= momente <= 5 or not DATE.match(data) \
                 or (greutati and (len(greutati) != 3 or not all(0 <= w <= 1 for w in greutati) or sum(greutati) <= 0)):
-            return self.send_error(422, "Incarca videoclipul sau piesa; inceputul refrenului ca 1:43 sau 103")
+            return self.send_error(422, "Incarca videoclipul sau piesa (sau un link YouTube cu releul pornit); inceputul refrenului ca 1:43 sau 103")
         with studio_lock:  # Studio lucreaza in input/ si output/, deci o singura piesa odata
             if studio_job["running"]:
                 return self.send_error(409, "Studio lucreaza deja la o piesa")
-            studio_job.update(running=True, url="fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
+            studio_job.update(running=True, url="fisier: " + upload["name"] if has_file else url, ok=None, dir=None, log=[], since=time.time())
         if upload and (upload.get("audio") or upload.get("video")):
             url = ""   # piesa urcata are prioritate fata de link
             if upload.get("video"):

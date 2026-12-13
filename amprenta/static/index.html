@@ -610,6 +610,7 @@ input[type=range]:focus-visible { outline:none; }
         <label><span><b style="color:var(--text);font-size:15px">Videoclip — MP4</b><br>sau MOV, MKV, AVI, MPEG, WebM, WMV, FLV, 3GP, TS, MTS; max 2 GB</span><input type="file" name="video" accept=".mp4,.mov,.m4v,.webm,.mkv,.avi,.mpg,.mpeg,.m2v,.vob,.wmv,.asf,.flv,.3gp,.ts,.mts,.m2ts,.ogv,video/*"></label>
         <label><span><b style="color:var(--text);font-size:15px">Piesa audio — MP3</b><br>sau WAV, M4A, FLAC, OGG; max 40 MB</span><input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
       </div>
+      <label id="st-urlbox" style="display:none;margin-top:12px"><span><b style="color:var(--text);font-size:15px">Sau link YouTube</b> — releul e pornit, laptopul aduce clipul</span><input name="url" placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
       <p style="margin:8px 0 0">Încarcă videoclipul, piesa sau amândouă, de pe calculator. Numește fișierul „Artist - Titlu”. Din videoclip iau și sunetul, iar formatul îl convertesc eu. Fără videoclip nu ies Canvas și clipurile UGC, doar teaserul din copertă.</p>
     </div>
     <label>Refrenul începe la<input name="start" placeholder="opțional, ex. 1:43" autocomplete="off"></label>
@@ -1184,6 +1185,14 @@ function heatFromFile(f) {
   });
 }
 // Studio nu mai descarca de pe YouTube: deschid formularul cu refrenul completat si cer fisierul de pe calculator
+// releul de pe un laptop aduce clipurile YouTube (serverul e blocat de YouTube): linkul apare doar cat releul e pornit
+let relayOn = false;
+async function relayCheck() {
+  const r = await fetch("/api/relay/status", {cache: "no-store"}).then(x => x.ok ? x.json() : null).catch(() => null);
+  relayOn = !!(r && r.online);
+  $("st-urlbox").style.display = relayOn ? "" : "none";
+}
+relayCheck(); setInterval(relayCheck, 10000);
 function studioAsk(start) {
   const f = $("st-form");
   f.reset(); f.start.value = start;
@@ -1401,8 +1410,9 @@ $("st-form").onsubmit = async e => {
   if (!d.greutati.some(w => w > 0)) { $("st-msg").textContent = "Pune cel puțin un slider peste 0."; return; }
   const asUrl = f => f && f.size ? new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }) : "";
   const video = d.video && d.video.size ? d.video : null; delete d.video;
+  d.url = relayOn ? (d.url || "").trim() : "";   // linkul YouTube merge doar prin releu
   if (d.audio && d.audio.size) d.audio_name = d.audio.name;
-  else if (!video) { $("st-msg").textContent = "Încarcă videoclipul sau piesa de pe calculator."; return; }
+  else if (!video && !d.url) { $("st-msg").textContent = relayOn ? "Încarcă videoclipul sau piesa, sau pune linkul YouTube." : "Încarcă videoclipul sau piesa de pe calculator."; return; }
   if (video) {   // fisierul brut, cu progres: poate avea sute de MB, nu incape in JSON
     const up = await uploadVideo(video);
     if (!up.id) { $("st-msg").textContent = up.error || "Nu am putut încărca videoclipul."; return; }
@@ -1412,7 +1422,7 @@ $("st-form").onsubmit = async e => {
   [d.audio, d.cover] = await Promise.all([asUrl(d.audio), asUrl(d.cover)]);
   const r = await fetch("/api/studio", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d) }).catch(() => null);
   if (!r) $("st-msg").textContent = "Serverul nu răspunde.";
-  else if (r.status === 422) $("st-msg").textContent = "Încarcă videoclipul sau piesa; refrenul ca 1:43 sau 103; data lansării scurtă, ex. 05.03.";
+  else if (r.status === 422) $("st-msg").textContent = "Încarcă videoclipul sau piesa (sau un link youtube.com/watch?v=… cu releul pornit); refrenul ca 1:43 sau 103; data lansării scurtă, ex. 05.03.";
   else if (r.status === 400) $("st-msg").textContent = "Fișierul e prea mare sau nu e de tipul cerut (piesa max 40 MB, coperta JPG/PNG max 10 MB).";
   else if (r.status === 409) $("st-msg").textContent = "Studio lucrează deja la o piesă. Așteaptă să termine.";
   pollStudio();
