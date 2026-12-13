@@ -21,7 +21,7 @@ def fake_urlopen(url, timeout=None):
 
 real = m.urllib.request.urlopen
 m.urllib.request.urlopen = fake_urlopen
-os.environ["YT_API_KEY"] = "cheie-test"
+os.environ["YT_API_KEY"] = "cheie-test\r\n"   # cum ajunge din PowerShell prin stdin
 url = "https://www.youtube.com/watch?v=CqnhdBrzbCY"
 d = m.yt_info(url)
 assert d == {"artist": "Irina Rimes x The Motans", "title": "Oare m-ai iubi", "channel": "Irina Rimes", "views": 1234567,

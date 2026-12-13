@@ -409,7 +409,8 @@ def yt_info(url):
         return d
     vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url)
     try:
-        d = yt_api_info(vid.group(1), os.environ["YT_API_KEY"]) if vid and os.environ.get("YT_API_KEY") else yt_dlp_info(url)
+        key = os.environ.get("YT_API_KEY", "").strip()   # setata prin stdin din PowerShell poate avea \r\n la coada
+        d = yt_api_info(vid.group(1), key) if vid and key else yt_dlp_info(url)
     except Exception as e:   # video privat, sters, retea, YouTube blocheaza serverul
         d = e
     with YT_LOCK:
@@ -461,7 +462,7 @@ def yt_dlp_info(url):
 def video_stats(vid):
     """Tabloul de bord: ca yt_info, dar cu yt-dlp monitorul ia o pauza (reteaua e plina de posturi)."""
     url = "https://www.youtube.com/watch?v=" + vid
-    if os.environ.get("YT_API_KEY"):
+    if os.environ.get("YT_API_KEY", "").strip():
         return yt_info(url)
     with YT_LOCK:
         cached = time.time() - YT_CACHE.get(url, (0, None))[0] < YT_TTL
