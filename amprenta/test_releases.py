@@ -3,6 +3,7 @@ import os, tempfile
 import monitor as m
 
 m.RELEASES = os.path.join(tempfile.mkdtemp(), "lansari.json")
+m.TIKTOK = os.path.join(tempfile.mkdtemp(), "tiktok.json")   # nu atinge nici contul TikTok real
 rs = m.change_release({"action": "new", "title": "Absența Ta", "date": "2099-03-05"})
 rid = rs[0]["id"]
 try:
@@ -49,8 +50,36 @@ if shutil.which("ffmpeg"):   # fisier adevarat cu taguri si coperta; monitorul s
             break
         time.sleep(0.1)
     assert r["auto"]["studio"] == "gata" and "assets" in r["done"] and r["studio_dir"] == "VESCAN - Auto Test", r
+    assert r["auto"]["tiktok"] == "neconectat", r
     assert calls == [("monitor", "VESCAN", "Auto Test", True), ("studio", "VESCAN - Auto Test", "05.03", True)], calls
     assert not os.path.exists(d + "/p.mp3")   # fisierul urcat nu ramane pe disc
 else:
     print("(fara ffmpeg: sar testul cu fisier)")
+
+# TikTok: ciorna in inbox, cu reteaua inlocuita
+import json, time as _t
+tt = tempfile.mkdtemp()
+m.STUDIO_OUT = tt
+os.makedirs(os.path.join(tt, "Piesa"))
+with open(os.path.join(tt, "Piesa", "ugc.mp4"), "wb") as fh:
+    fh.write(b"x" * 1234)
+with open(m.TIKTOK, "w") as fh:
+    json.dump({"provider": "tiktok", "access_token": "TOK", "refresh_token": "R", "expires_at": _t.time() + 3600}, fh)
+sent = []
+def fake_http(method, url, body, headers):
+    sent.append((method, url, body, headers))
+    if method == "POST":
+        return 200, {"data": {"upload_url": "https://upload.example/u", "publish_id": "p1"}, "error": {"code": "ok"}}
+    return 201, {}
+m.tiktok_http = fake_http
+assert m.release_to_tiktok("Piesa") == "ciorna"
+init = json.loads(sent[0][2])["source_info"]
+assert sent[0][3]["Authorization"] == "Bearer TOK" and init == {"source": "FILE_UPLOAD", "video_size": 1234, "chunk_size": 1234, "total_chunk_count": 1}
+assert sent[1][0] == "PUT" and sent[1][1] == "https://upload.example/u" and len(sent[1][2]) == 1234
+assert sent[1][3]["Content-Range"] == "bytes 0-1233/1234" and sent[1][3]["Content-Type"] == "video/mp4"
+m.tiktok_http = lambda *a: (401, {"error": {"code": "access_token_invalid", "message": "token expirat"}})
+assert m.release_to_tiktok("Piesa") == "eroare: TikTok a refuzat clipul: token expirat"
+assert m.release_to_tiktok("Lipsa").startswith("eroare: Studio nu a facut")
+os.remove(m.TIKTOK)
+assert m.release_to_tiktok("Piesa") == "neconectat"
 print("ok")

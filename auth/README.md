@@ -25,7 +25,19 @@ python server.py
 
 ## Permisiuni cerute (în `PROVIDERS`, ușor de schimbat)
 - Spotify: `user-read-email`, `user-read-private`
-- TikTok: `user.info.basic`, `video.list` (`video.list` trebuie aprobat de TikTok în app)
+- TikTok: `user.info.basic`, `video.upload` (clipul Studio ajunge ciornă în inboxul TikTok al artistului)
+
+## TikTok din panou (Lansare → „Conectează TikTok”)
+
+Lansarea automată trimite clipul `ugc.mp4` din Studio ca **ciornă** în TikTok: artistul primește notificare, pune sunetul și descrierea și postează. Ciorna merge fără auditul TikTok; postarea directă ar ieși doar privată până la audit.
+
+1. developers.tiktok.com → **Manage apps → Connect an app**.
+2. Adaugă produsele **Login Kit** și **Content Posting API** (fără „Direct Post”), cu scope-urile `user.info.basic` și `video.upload`.
+3. Login Kit → Redirect URI: `https://monitor-production-aff4c128.up.railway.app/tiktok/callback`.
+4. Până la review, pune contul TikTok al artistului la **Sandbox → Target users**.
+5. Pe Railway (serviciul monitor) pune `TIKTOK_CLIENT_KEY` și `TIKTOK_CLIENT_SECRET`, apoi în panou: Lansare → „Conectează TikTok”.
+
+Token-urile stau în `amprenta/data/tiktok.json` (în volum, ignorat de git).
 - Google: `youtube.readonly`, cu `access_type=offline` ca să primim refresh token
 
 ## Integrarea în site

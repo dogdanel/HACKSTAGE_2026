@@ -38,7 +38,7 @@ PROVIDERS = {
         "token": "https://open.tiktokapis.com/v2/oauth/token/",
         "env": ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"),
         "id_param": "client_key",  # TikTok îi zice client_key, nu client_id
-        "scopes": ["user.info.basic", "video.list"],
+        "scopes": ["user.info.basic", "video.upload"],  # video.upload: clipul Studio ajunge ciorna in inboxul TikTok
         "scope_sep": ",",
         "pkce": False,  # Login Kit pentru web folosește client_secret pe server, fără PKCE
         "basic_auth": False,

@@ -59,7 +59,7 @@ def main():
     # TikTok: client_key, scope-uri cu virgulă, fără PKCE, secretul în corp
     url, pend = start("tiktok", REDIRECT + "tiktok")
     q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
-    assert q["client_key"] == "tkey" and q["scope"] == "user.info.basic,video.list" and "code_challenge" not in q
+    assert q["client_key"] == "tkey" and q["scope"] == "user.info.basic,video.upload" and "code_challenge" not in q
     t = finish(pend, {"code": "c2", "state": pend["state"]})
     _, data, headers = calls[-1]
     assert data["client_key"] == "tkey" and data["client_secret"] == "tsec" and "code_verifier" not in data

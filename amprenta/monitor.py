@@ -21,6 +21,8 @@ import google_login
 import fanpulse
 sys.path.insert(0, os.path.join(ROOT, "planner"))
 import planner, smartlink
+sys.path.insert(0, os.path.join(ROOT, "auth"))
+import oauth
 import html
 from datetime import date
 
@@ -957,8 +959,10 @@ def auto_work(rid, path, name, artist, title, cover, day):
         upload = {"cover": pic, "name": clean, "ext": os.path.splitext(name)[1].lower(), "audio": audio}
         run_studio("", "", 3, date.fromisoformat(day).strftime("%d.%m"), upload)
         if studio_job["ok"] and studio_job["dir"]:
-            update_release(rid, lambda x: {**planner.complete(x, "assets"), "studio_dir": studio_job["dir"],
+            sdir = studio_job["dir"]
+            update_release(rid, lambda x: {**planner.complete(x, "assets"), "studio_dir": sdir,
                                            "auto": {**x.get("auto", {}), "studio": "gata"}})
+            note(tiktok=release_to_tiktok(sdir))
         else:
             note(studio="eroare")
     except Exception as e:   # lansarea ramane; pe card apare ce nu a mers
@@ -967,6 +971,81 @@ def auto_work(rid, path, name, artist, title, cover, day):
     finally:
         if os.path.exists(path):
             os.remove(path)
+
+
+# ---------- TikTok: clipul UGC ajunge ciorna in inboxul artistului (Content Posting API, fara audit) ----------
+TIKTOK = os.path.join(fp.HERE, "data", "tiktok.json")   # token-urile contului conectat: ca o parola, nu se serveste
+TIKTOK_PENDING = {}                                      # state -> pending, cat dureaza login-ul
+TIKTOK_CHUNK_MAX = 64 * 2**20                            # TikTok primeste o singura bucata de cel mult 64 MB
+
+
+def tiktok_status():
+    return {"configured": bool(os.environ.get("TIKTOK_CLIENT_KEY") and os.environ.get("TIKTOK_CLIENT_SECRET")),
+            "connected": os.path.isfile(TIKTOK)}
+
+
+def save_tiktok(tokens):
+    with open(TIKTOK, "w", encoding="utf-8") as f:
+        json.dump(tokens, f)
+    try:
+        os.chmod(TIKTOK, 0o600)
+    except OSError:
+        pass
+
+
+def tiktok_http(method, url, body, headers):
+    """-> (status, json sau {}). Separat ca testele sa-l poata inlocui."""
+    req = urllib.request.Request(url, body, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            raw = r.read()
+            return r.status, json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except ValueError:
+            return e.code, {}
+
+
+def tiktok_draft(path):
+    """Urca clipul in inboxul TikTok al contului conectat; artistul il posteaza din aplicatie. -> publish_id."""
+    with open(TIKTOK, encoding="utf-8") as f:
+        tokens = json.load(f)
+    token, fresh = oauth.access_token(tokens)
+    if fresh is not tokens:
+        save_tiktok(fresh)
+    size = os.path.getsize(path)
+    if size > TIKTOK_CHUNK_MAX:
+        raise RuntimeError("clipul are peste 64 MB")
+    auth = {"Authorization": "Bearer " + token}
+    st, r = tiktok_http("POST", "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",
+                        json.dumps({"source_info": {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": size,
+                                                    "total_chunk_count": 1}}).encode(),
+                        {**auth, "Content-Type": "application/json; charset=UTF-8"})
+    data = r.get("data") or {}
+    if st != 200 or not data.get("upload_url"):
+        raise RuntimeError("TikTok a refuzat clipul: " + str((r.get("error") or {}).get("message") or f"HTTP {st}"))
+    with open(path, "rb") as f:
+        body = f.read()
+    st, _ = tiktok_http("PUT", data["upload_url"], body,
+                        {"Content-Type": "video/mp4", "Content-Length": str(size), "Content-Range": f"bytes 0-{size - 1}/{size}"})
+    if st not in (200, 201):
+        raise RuntimeError(f"TikTok nu a primit clipul (HTTP {st})")
+    return data.get("publish_id")
+
+
+def release_to_tiktok(studio_dir):
+    """Starea pentru card: ciorna, neconectat sau eroarea, in romana."""
+    if not os.path.isfile(TIKTOK):
+        return "neconectat"
+    clip = os.path.join(STUDIO_OUT, studio_dir, "ugc.mp4")
+    if not os.path.isfile(clip):
+        return "eroare: Studio nu a facut clipul ugc.mp4"
+    try:
+        tiktok_draft(clip)
+        return "ciorna"
+    except (RuntimeError, oauth.AuthError, OSError, urllib.error.URLError, ValueError) as e:
+        return f"eroare: {e}"[:200]
 
 
 def smart_page(r, src):
@@ -1089,6 +1168,28 @@ class Handler(SimpleHTTPRequestHandler):
             if cookie:   # conectat cu Google = administrator: serverul ia cu login-ul lui detaliile clipurilor YouTube
                 save_yt_login(google_login.SESSIONS.get(cookie.split("=", 1)[1].split(";", 1)[0]))
             return self.redirect(to, cookie)
+        if u.path == "/api/tiktok":
+            return self.send_json(200, tiktok_status())
+        if u.path in ("/tiktok/login", "/tiktok/callback", "/tiktok/logout"):
+            if not self.admin():   # contul TikTok al serverului: doar administratorul il leaga
+                return self.need_admin()
+            if u.path == "/tiktok/logout":
+                if os.path.isfile(TIKTOK):
+                    os.remove(TIKTOK)
+                return self.redirect("/#lansare")
+            try:
+                if u.path == "/tiktok/login":
+                    url, pending = oauth.start("tiktok", f"{self.scheme()}://{self.headers.get('Host', '')}/tiktok/callback")
+                    now = time.time()
+                    for k in [k for k, p in TIKTOK_PENDING.items() if now - p["created"] > oauth.PENDING_SEC]:
+                        TIKTOK_PENDING.pop(k, None)
+                    TIKTOK_PENDING[pending["state"]] = pending
+                    return self.redirect(url)
+                q = {k: v[0] for k, v in parse_qs(u.query).items()}
+                save_tiktok(oauth.finish(TIKTOK_PENDING.pop(q.get("state", ""), None), q))
+                return self.redirect("/#lansare")
+            except oauth.AuthError as e:   # mesaj in romana, cu diacritice: in adresa, nu in linia de status HTTP
+                return self.redirect("/?tiktok_error=" + quote(str(e)) + "#lansare")
         if u.path == "/logout":
             return self.redirect("/", google_login.logout(self.headers, PORT))
         if u.path == "/api/me":
@@ -1227,12 +1328,25 @@ class Handler(SimpleHTTPRequestHandler):
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
         if not self.trusted():   # doar laptopul (sau, pe server, administratorul) adauga, sterge si porneste Studio
             return self.send_error(403, "doar de pe laptop")
-        if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete", "/api/teaser", "/api/releases", "/api/releases/auto") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+        if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete", "/api/teaser", "/api/releases", "/api/releases/auto", "/api/releases/tiktok") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send_error(400)
         if self.path == "/api/studio":
             return self.start_studio()
         if self.path == "/api/teaser":
             return self.export_teaser()
+        if self.path == "/api/releases/tiktok":   # retrimite clipul lansarii, ex. dupa ce s-a conectat TikTok
+            if not self.admin():
+                return self.need_admin()
+            try:
+                rid = int(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)))["id"])
+            except (ValueError, KeyError, TypeError):
+                return self.send_error(400)
+            r = next((x for x in load_releases() if x["id"] == rid), None)
+            if not r or not r.get("studio_dir"):
+                return self.send_json(422, {"error": "Lansarea nu are încă clipuri Studio."})
+            res = release_to_tiktok(r["studio_dir"])
+            update_release(rid, lambda x: {**x, "auto": {**x.get("auto", {}), "tiktok": res}})
+            return self.send_json(200, [release_view(x, True) for x in load_releases()])
         if self.path == "/api/releases/auto":
             try:
                 d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))

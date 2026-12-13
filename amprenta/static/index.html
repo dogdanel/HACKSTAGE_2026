@@ -652,6 +652,7 @@ input[type=range]:focus-visible { outline:none; }
     <button class="btn">Pornește lansarea</button>
   </form>
   <p class="legend" style="margin:8px 0 18px">Pui piesa și ziua: iau artistul, titlul, genul, ISRC-ul și coperta din fișier, o adaug în monitorul radio/TV și fac clipurile în Studio. Fără fișier, completează de mână mai jos.</p>
+  <p class="legend" id="rel-tiktok" style="margin:-10px 0 18px"></p>
   <form class="studio-form rel-form" id="rel-new">
     <label>Titlul piesei<input name="title" required maxlength="120" autocomplete="off"></label>
     <label>Ziua lansării<input name="date" type="date" required style="color-scheme:dark"></label>
@@ -1504,6 +1505,8 @@ function renderReleases(rs) {
       ${r.auto ? `<p class="link">Făcut automat: ${r.auto.done.length ? esc(r.auto.done.map(k => FLABEL[k] || k).join(", ")) : "nimic din taguri"}${r.auto.monitor ? " · adăugată în monitorul radio/TV" : ""}
         · Studio: ${r.studio_dir ? `<a href="#studio">clipurile sunt gata, în tabul Studio</a>`
           : esc({asteapta: "pornește după amprentare…", lucreaza: "lucrează la clipuri…", ocupat: "era ocupat cu altă piesă, pornește-l din tabul Studio", eroare: "nu a mers, încearcă din tabul Studio"}[r.auto.studio] || "")}
+        ${r.auto.tiktok ? `<br>TikTok: ${r.auto.tiktok === "ciorna" ? "ciorna e în inbox; deschide TikTok și postează" : esc(r.auto.tiktok === "neconectat" ? "neconectat" : r.auto.tiktok)}` : ""}
+        ${r.studio_dir && r.auto.tiktok && r.auto.tiktok !== "ciorna" ? ` <button class="btn quiet st-btn" data-reltt="${r.id}">Trimite pe TikTok</button>` : ""}
         ${r.auto.skipped.length ? `<br>De completat de mână: ${esc(r.auto.skipped.join(" · "))}` : ""}</p>` : ""}
       ${r.alerts.map(a => `<p class="al ${a.level}">${esc(a.msg)}</p>`).join("")}
       <p class="err" id="rel-err-${r.id}" role="status"></p>
@@ -1514,8 +1517,8 @@ function renderReleases(rs) {
     </article>`;
   }).join("") : `<p class="legend">Nicio lansare încă. Adaugă piesa și ziua lansării; calendarul se face singur.</p>`;
 }
-async function relPost(body, errEl) {
-  const r = await fetch("/api/releases", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => null);
+async function relPost(body, errEl, url = "/api/releases") {
+  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => null);
   if (r && r.ok) { renderReleases(await r.json()); return true; }
   if (r && r.status === 403) return needAdmin();
   errEl.textContent = r && r.status === 422 ? (await r.json()).error : "Serverul nu răspunde.";
@@ -1525,6 +1528,12 @@ let relTimer;
 async function loadReleases() { try {
   const rs = await (await fetch("/api/releases", {cache: "no-store"})).json();
   renderReleases(rs);
+  const tt = await (await fetch("/api/tiktok", {cache: "no-store"})).json();
+  $("rel-tiktok").innerHTML = !tt.configured ? "TikTok nu e configurat pe server (lipsesc cheile aplicației TikTok)."
+    : tt.connected ? `TikTok conectat: clipul din Studio ajunge ciornă în inbox. <a href="/tiktok/logout">Deconectează</a>`
+    : `<a class="btn quiet st-btn" href="/tiktok/login">Conectează TikTok</a> ca clipul din Studio să ajungă singur ciornă în inbox.`;
+  const te = new URLSearchParams(location.search).get("tiktok_error");
+  if (te) { $("rel-msg").textContent = te; history.replaceState(null, "", location.pathname + location.hash); }
   clearTimeout(relTimer);   // cat Studio lucreaza pentru o lansare, reimprospatez ca sa apara clipurile
   if (rs.some(r => r.auto && ["asteapta", "lucreaza"].includes(r.auto.studio)) && location.hash === "#lansare") relTimer = setTimeout(loadReleases, 5000);
 } catch {} }
@@ -1547,6 +1556,8 @@ $("rel-new").onsubmit = async e => {
 };
 $("rel-list").addEventListener("toggle", e => { const k = e.target.dataset.k; if (k) e.target.open ? openCats.add(k) : openCats.delete(k); }, true);
 $("rel-list").addEventListener("click", e => {
+  const t = e.target.closest("[data-reltt]");
+  if (t) { t.disabled = true; t.textContent = "Trimit…"; return relPost({action: "tiktok", id: +t.dataset.reltt}, $("rel-msg"), "/api/releases/tiktok"); }
   const d = e.target.closest("[data-reldel]");
   if (d && confirm("Ștergi lansarea cu tot cu emailurile fanilor înscriși?")) relPost({action: "delete", id: +d.dataset.reldel}, $("rel-msg"));
 });
