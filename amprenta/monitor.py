@@ -679,7 +679,21 @@ def data_url(value, magic, max_mb):
 
 # ---------- releul YouTube: YouTube blocheaza serverele (Railway), asa ca un laptop cu releu.py descarca clipul si il urca aici ----------
 RELAY = {"url": None, "done": False, "err": None, "seen": 0.0}   # cererea in asteptare; o singura piesa odata, ca Studio
+RELAY_FAN = {"url": None, "info": None, "err": None}   # comentariile cerute releului pentru Fan Pulse (separat de Studio)
 RELAY_ONLINE_SEC = 20                               # releul intreaba la 3 s; fara semn de atata timp e oprit
+
+
+def relay_comments(url, wait=600):
+    """Cere releului comentariile clipului (le ia yt-dlp de pe laptop) si le asteapta. -> info ca de la yt-dlp."""
+    RELAY_FAN.update(url=url, info=None, err=None)
+    t0 = time.time()
+    while time.time() - t0 < wait and RELAY_FAN["info"] is None and not RELAY_FAN["err"]:
+        time.sleep(1)
+    info, err = RELAY_FAN["info"], RELAY_FAN["err"]
+    RELAY_FAN.update(url=None, info=None)
+    if info is None:
+        raise RuntimeError("Releul nu a adus comentariile: " + (err or f"niciun laptop nu a raspuns in {wait // 60} minute"))
+    return info
 
 
 def relay_online():
@@ -824,8 +838,12 @@ def api_comments(vid, key=None, token=None):
                     "https://www.googleapis.com/youtube/v3/commentThreads?" + q, headers=head), timeout=20) as r:
                 d = json.load(r)
         except urllib.error.HTTPError as e:
-            if e.code == 403 and not out:   # comentariile sunt oprite la clip sau cota zilei s-a terminat
-                raise RuntimeError("YouTube nu da comentariile clipului (oprite sau cota zilnica terminata)") from e
+            if e.code == 403 and not out:   # comentarii oprite, cota zilei terminata sau login fara permisiunea de comentarii
+                try:
+                    why = json.load(e)["error"]["errors"][0]["reason"]
+                except Exception:
+                    why = "necunoscut"
+                raise RuntimeError(f"YouTube nu da comentariile prin API ({why})") from e
             raise
         for it in d.get("items") or []:
             owner = it["snippet"].get("channelId")
@@ -849,8 +867,20 @@ def run_fan(url):
     try:
         vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url)
         key = os.environ.get("YT_API_KEY", "").strip()
-        token = None if key or not vid else yt_login_token()   # fara cheie: login-ul Google salvat pe server
-        info = api_comments(vid.group(1), key, token) if vid and (key or token) else fanpulse.fetch(url, fan_progress)
+        info, err = None, None
+        try:
+            token = None if key or not vid else yt_login_token()   # fara cheie: login-ul Google salvat pe server
+            if vid and (key or token):
+                info = api_comments(vid.group(1), key, token)
+        except Exception as e:   # API-ul refuza (permisiuni, cota): incerc releul
+            err = e
+        if info is None and relay_online():   # YouTube blocheaza yt-dlp pe server, nu si pe laptopul cu releul
+            fan_job.update(pct=max(fan_job["pct"], 10), msg="Laptopul cu releul ia comentariile de pe YouTube")
+            info = relay_comments(url)
+        if info is None:
+            if err:
+                raise err
+            info = fanpulse.fetch(url, fan_progress)
         pause("fanpulse", False)
         fan_job.update(pct=95, msg="Analizez tonul, cererile, orașele și superfanii")
         r = fan_cities(fanpulse.analyze_info(info))
@@ -1150,7 +1180,7 @@ class Handler(SimpleHTTPRequestHandler):
     def public(self):
         # ce merge fara parola si pe server: telefoanele, actualizarea aplicatiei, paginile de smart link ale fanilor
         p = urlparse(self.path).path
-        return p in ("/api/listen", "/api/relay") or p.startswith("/l/") or p in ("/health", "/app/version", "/app/amprenta-live.apk")
+        return p in ("/api/listen", "/api/relay", "/api/relay/comments") or p.startswith("/l/") or p in ("/health", "/app/version", "/app/amprenta-live.apk")
 
     def gate(self):
         """Cu AMPRENTA_ADMIN setata, tot panoul cere parola. Intoarce True daca cererea a fost oprita."""
@@ -1201,13 +1231,26 @@ class Handler(SimpleHTTPRequestHandler):
         if self.gate():
             return
         u = urlparse(self.path)
+        m = re.fullmatch(r"/fp/(\d+)\.png", u.path)
+        if m:   # imaginea amprentei: intai din volum (piesele adaugate pe server), apoi din repo
+            for d in (fp.FPDIR, fp.FPDIR_REPO):
+                f = os.path.join(d, m.group(1) + ".png")
+                if os.path.isfile(f):
+                    body = open(f, "rb").read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/png")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "no-cache")
+                    self.end_headers()
+                    return self.wfile.write(body)
+            return self.send_error(404)
         if u.path == "/health":   # verificarea de stare a Railway
             return self.send_json(200, {"ok": True})
         if u.path == "/api/relay":   # releul intreaba ce clip are de adus
             if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
                 return self.send_error(403, "cheie gresita")
             RELAY["seen"] = time.time()
-            return self.send_json(200, {"url": RELAY["url"]})
+            return self.send_json(200, {"url": RELAY["url"], "comments": RELAY_FAN["url"]})
         if u.path == "/api/relay/status":   # pagina arata linkul YouTube in Studio doar cat releul e pornit
             return self.send_json(200, {"online": relay_online()})
         if u.path == "/login":
@@ -1365,6 +1408,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.listen_phone()
         if urlparse(self.path).path == "/api/relay":
             return self.relay_upload()
+        if urlparse(self.path).path == "/api/relay/comments":
+            return self.relay_comments_upload()
         if urlparse(self.path).path == "/api/heat":   # zonele fierbinti din audio, cand YouTube nu le da
             if not self.trusted():
                 self.close_connection = True
@@ -1652,6 +1697,30 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(422, {"error": "Fișierul nu are sunet sau ffmpeg nu îl poate citi."})
             except (RuntimeError, subprocess.TimeoutExpired, ValueError) as e:
                 return self.send_json(500, {"error": f"Analiza nu a mers: {e}"})
+
+    def relay_comments_upload(self):
+        """Releul trimite comentariile cerute pentru Fan Pulse (JSON, forma yt-dlp) sau ?fail=motiv."""
+        q = parse_qs(urlparse(self.path).query)
+        n = int(self.headers.get("Content-Length") or 0)
+        self.close_connection = True
+        if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
+            return self.send_error(403, "cheie gresita")
+        if not RELAY_FAN["url"]:
+            return self.send_error(409, "niciun clip cerut")
+        if q.get("fail"):
+            RELAY_FAN["err"] = q["fail"][0][:300]
+            return self.send_json(200, {"ok": False})
+        if not 0 < n <= 64 * 2**20:
+            return self.send_error(400, "comentariile: JSON de cel mult 64 MB")
+        try:
+            info = json.loads(self.rfile.read(n))
+            if not isinstance(info, dict) or not isinstance(info.get("comments"), list):
+                raise ValueError
+        except ValueError:
+            return self.send_error(400, "JSON cu lista comments")
+        RELAY_FAN["info"] = info
+        self.close_connection = False
+        self.send_json(200, {"ok": True})
 
     def relay_upload(self):
         """Releul urca un fisier al clipului cerut (?name=, corpul = fisierul), cu cheia in X-Token.

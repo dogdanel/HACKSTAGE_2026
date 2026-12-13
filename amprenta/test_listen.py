@@ -53,12 +53,28 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     old_studio, monitor.STUDIO = monitor.STUDIO, tempfile.mkdtemp()
     os.makedirs(os.path.join(monitor.STUDIO, "input"))
     assert relay(token="gresit")[0] == 403
-    assert relay() == (200, {"url": None})
+    # Fan Pulse prin releu: serverul cere comentariile, laptopul le trimite ca JSON
+    def cpost(q, body):
+        req = urllib.request.Request(url + "/api/relay/comments" + q, data=body, headers={"X-Token": "abc123"}, method="POST")
+        try:
+            return urllib.request.urlopen(req, timeout=30).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    assert cpost("", b"{}") == 409                         # nimic cerut
+    got = []
+    t = threading.Thread(target=lambda: got.append(monitor.relay_comments("https://youtu.be/abcdefghijk", wait=20)))
+    t.start(); time.sleep(1.5)
+    assert relay() == (200, {"url": None, "comments": "https://youtu.be/abcdefghijk"})
+    assert cpost("", b"nu e json") == 400
+    assert cpost("", json.dumps({"title": "T", "comments": [{"text": "super", "like_count": 3}]}).encode()) == 200
+    t.join(10)
+    assert got and got[0]["comments"][0]["text"] == "super" and monitor.RELAY_FAN["url"] is None
+    assert relay() == (200, {"url": None, "comments": None})
     assert relay("?name=a.mp4", b"x")[0] == 409            # nimic cerut: nu primeste fisiere
     logs = []
     t = threading.Thread(target=lambda: logs.append(monitor.relay_fetch("https://youtu.be/abcdefghijk", logs.append, wait=20)))
     t.start(); time.sleep(1.5)
-    assert relay() == (200, {"url": "https://youtu.be/abcdefghijk"})
+    assert relay() == (200, {"url": "https://youtu.be/abcdefghijk", "comments": None})
     assert relay("?name=a.exe", b"x")[0] == 400            # doar audio/video
     assert relay("?name=..%2F..%2Fclip.mp4", b"video")[0] == 200   # numele ramane in input/
     assert relay("?name=clip.mp3&done=1", b"audio")[0] == 200

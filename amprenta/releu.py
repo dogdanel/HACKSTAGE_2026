@@ -1,10 +1,12 @@
 """Releul YouTube: YouTube blocheaza serverele (Railway), dar nu si laptopul. Scriptul intreaba serverul ce clip
 are de adus, il descarca aici cu studio/download.py si il urca pe server, unde Studio porneste singur.
+La fel aduce si comentariile cerute de pagina Fani (Fan Pulse).
 Uz: AMPRENTA_TOKEN=<cheia telefoanelor> python releu.py https://<server>      (ramane pornit; Ctrl+C il opreste)"""
 import json, os, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "studio"))
+sys.path.insert(0, os.path.join(HERE, ".."))   # fanpulse.py: comentariile pentru pagina Fani
 
 
 def call(base, token, query="", body=None, size=0):
@@ -26,6 +28,25 @@ def fetch(base, token, url):
                 call(base, token, q, f, p.stat().st_size)
 
 
+def comments(base, token, url):
+    """Fan Pulse: comentariile clipului, luate de aici cu yt-dlp, trimise serverului in forma yt-dlp."""
+    import fanpulse
+    try:
+        info = fanpulse.fetch(url)
+        keep = ("id", "author", "text", "like_count", "timestamp", "parent", "author_is_uploader")
+        body = json.dumps({"title": info.get("title"), "duration": info.get("duration"), "comment_count": info.get("comment_count"),
+                           "comments": [{k: c.get(k) for k in keep} for c in info.get("comments") or []]}).encode()
+        print(f"urc {len(info.get('comments') or [])} comentarii", flush=True)
+        req = urllib.request.Request(base + "/api/relay/comments", data=body, method="POST",
+                                     headers={"X-Token": token, "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=300).read()
+    except Exception as e:   # serverul afla motivul, ca sa nu astepte degeaba
+        print("!", e, flush=True)
+        req = urllib.request.Request(base + "/api/relay/comments?fail=" + urllib.parse.quote(str(e).splitlines()[-1][:200]),
+                                     data=b"x", method="POST", headers={"X-Token": token})
+        urllib.request.urlopen(req, timeout=30).read()
+
+
 def main():
     if len(sys.argv) != 2 or not os.environ.get("AMPRENTA_TOKEN"):
         sys.exit(__doc__)
@@ -33,7 +54,11 @@ def main():
     print("releu pornit pentru", base, flush=True)
     while True:
         try:
-            url = call(base, token)["url"]
+            ask = call(base, token)
+            if ask.get("comments"):
+                print("serverul cere comentariile pentru", ask["comments"], flush=True)
+                comments(base, token, ask["comments"])
+            url = ask["url"]
             if url:
                 print("serverul cere", url, flush=True)
                 try:

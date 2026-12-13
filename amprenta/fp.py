@@ -17,7 +17,8 @@ PEAKS_PER_SEC, FAN, DT_MAX = 25, 6, 63
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "data", "amprente.db")
 REAL_DB = DB   # doar baza reala importa amprentele din repo (testele isi muta DB-ul)
-FPDIR = os.path.join(HERE, "static", "fp")        # imaginile amprentelor, servite de dashboard
+FPDIR = os.path.join(HERE, "data", "fp")          # imaginile pieselor noi: in volum, ca sa nu se piarda la deploy
+FPDIR_REPO = os.path.join(HERE, "static", "fp")   # imaginile pieselor din repo
 FRAME_S = HOP / SR
 
 
