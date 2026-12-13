@@ -1047,10 +1047,8 @@ $("songs").addEventListener("click", e => {
   const fa = e.target.closest("[data-fani]");
   if (fa) { $("fp-form").url.value = "https://www.youtube.com/watch?v=" + fa.dataset.fani; location.hash = "#fani"; $("fp-form").requestSubmit(); return; }
   const b = e.target.closest("[data-studio]");
-  if (b) {  // butonul Studio de pe piesa: face reel-ul din videoclipul ei
-    $("st-form").url.value = "https://www.youtube.com/watch?v=" + b.dataset.studio; $("st-form").start.value = ""; $("st-form").audio.value = ""; $("st-form").cover.value = "";  // fisierele altei piese nu au ce cauta aici
-    $("st-form").requestSubmit(); location.hash = "#studio";
-    return;
+  if (b) {  // butonul Studio de pe piesa: Studio ia doar fisiere de pe calculator, deci il deschid gol si cer videoclipul
+    studioAsk(""); return;
   }
   const r = e.target.closest(".tile[data-id]"); if (r) openPanel(songsById[r.dataset.id]);
 });
@@ -1129,6 +1127,14 @@ async function lvPlays() {
 }
 $("lv-per").onchange = lvPlays;
 setInterval(() => { if (lvSong && !$("lv-body").hidden) lvPlays(); }, 30000);
+// Studio nu mai descarca de pe YouTube: deschid formularul cu refrenul completat si cer fisierul de pe calculator
+function studioAsk(start) {
+  const f = $("st-form");
+  f.reset(); f.start.value = start;
+  location.hash = "#studio";
+  $("st-msg").textContent = "Încarcă videoclipul sau piesa de pe calculator, apoi apasă Generează." + (start ? ` Refrenul l-am pus la ${start}.` : "");
+  f.video.focus();
+}
 function drawHeat(d, vid) {
   const h = d.heatmap || [], dur = d.duration || (h.length ? h[h.length - 1][1] : 0), svg = $("lv-heat");
   if (!h.length || !dur) {
@@ -1159,11 +1165,7 @@ function drawHeat(d, vid) {
   $("lv-ax").innerHTML = [0, .25, .5, .75, 1].map(f => `<span>${mss(dur * f)}</span>`).join("");
   $("lv-peak").innerHTML = `Cel mai reascultat moment: <b class="num">${mss(a)}–${mss(b)}</b>. Acolo dau oamenii înapoi: e hook-ul pentru clipuri.`;
   $("lv-act").innerHTML = `<button class="btn" id="lv-studio">Fă clipuri din momentul ăsta</button><button class="btn quiet" id="lv-fani">Ce spun fanii</button>`;
-  $("lv-studio").onclick = () => {
-    const f = $("st-form");
-    f.reset(); f.url.value = "https://www.youtube.com/watch?v=" + vid; f.start.value = mss(a);
-    location.hash = "#studio"; f.requestSubmit();
-  };
+  $("lv-studio").onclick = () => studioAsk(mss(a));
   $("lv-fani").onclick = () => { $("fp-form").url.value = "https://www.youtube.com/watch?v=" + vid; location.hash = "#fani"; $("fp-form").requestSubmit(); };
 }
 
