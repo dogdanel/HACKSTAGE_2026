@@ -183,7 +183,9 @@ textarea { display:block; width:100%; min-height:110px; margin-top:6px; padding:
 .st-extra { grid-column:1 / -1; color:var(--muted); }
 .st-extra summary { cursor:pointer; color:var(--text); }
 .st-extra .two { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap); margin-top:10px; }
-@media (max-width:900px) { .st-extra .two { grid-template-columns:1fr; } }
+.st-files { color:var(--muted); }
+.st-files .two { display:grid; grid-template-columns:1fr 1fr; gap:var(--gap); }
+@media (max-width:900px) { .st-extra .two, .st-files .two { grid-template-columns:1fr; } }
 input { display:block; width:100%; height:42px; margin-top:6px; padding:0 14px; border:0; background:var(--raised); color:var(--text); font:inherit; }
 input::placeholder { color:var(--faint); }
 .actions { display:flex; justify-content:flex-end; gap:6px; margin-top:20px; }
@@ -597,7 +599,13 @@ input[type=range]:focus-visible { outline:none; }
 <section class="block" aria-labelledby="h-studio">
   <h2 id="h-studio">Studio de conținut<span class="tip" tabindex="0" role="note" aria-label="Clipuri UGC din hook și din alte momente ale piesei" data-tip="Clipuri UGC din hook și din alte momente ale piesei">!</span></h2>
   <form class="studio-form" id="st-form">
-    <label>Link YouTube<input name="url" placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
+    <div class="st-files" style="grid-column:1 / -1">
+      <div class="two">
+        <label>Videoclipul piesei (MP4, MOV, MKV, AVI, MPEG, WebM, WMV, FLV, 3GP, TS, MTS; max 2 GB)<input type="file" name="video" accept=".mp4,.mov,.m4v,.webm,.mkv,.avi,.mpg,.mpeg,.m2v,.vob,.wmv,.asf,.flv,.3gp,.ts,.mts,.m2ts,.ogv,video/*"></label>
+        <label>Piesa (MP3, WAV, M4A, FLAC, OGG, max 40 MB)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+      </div>
+      <p style="margin:8px 0 0">Încarcă videoclipul, piesa sau amândouă, de pe calculator. Numește fișierul „Artist - Titlu”. Din videoclip iau și sunetul, iar formatul îl convertesc eu. Fără videoclip nu ies Canvas și clipurile UGC, doar teaserul din copertă.</p>
+    </div>
     <label>Refrenul începe la<input name="start" placeholder="opțional, ex. 1:43" autocomplete="off"></label>
     <label>Momente din piesă<select name="momente"><option value="1">1 (doar hook)</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
     <label>Data lansării<input name="data" placeholder="ex. 05.03" maxlength="16" autocomplete="off"></label>
@@ -610,13 +618,8 @@ input[type=range]:focus-visible { outline:none; }
       <label><span>Repetare <small>(cât de des revine partea)</small> <output>20</output></span><span class="track"><input type="range" name="w_r" min="0" max="100" step="5" value="20"><span class="dots"></span></span></label>
     </fieldset>
     <label style="grid-column:1 / -1;display:flex;gap:8px;align-items:center"><input type="checkbox" name="variante" checked style="margin:0"> Variante audio ale hook-ului: sped up și slowed + reverb</label>
-    <details class="st-extra" id="st-up"><summary>Din fișiere, în loc de link: videoclipul, piesa, coperta (și pentru piese nelansate)</summary>
-      <div class="two">
-        <label>Videoclipul piesei (MP4, MOV, MKV, AVI, MPEG, WebM, WMV, FLV, 3GP, TS, MTS; max 2 GB)<input type="file" name="video" accept=".mp4,.mov,.m4v,.webm,.mkv,.avi,.mpg,.mpeg,.m2v,.vob,.wmv,.asf,.flv,.3gp,.ts,.mts,.m2ts,.ogv,video/*"></label>
-        <label>Piesa (MP3, WAV, M4A, FLAC, OGG, max 40 MB)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
-        <label>Coperta (JPG sau PNG, max 10 MB)<input type="file" name="cover" accept=".jpg,.jpeg,.png"></label>
-      </div>
-      <p style="margin:8px 0 0">Numește fișierul „Artist - Titlu”. Ajunge doar videoclipul: sunetul îl iau din el, iar formatul îl convertesc eu. Fără videoclip nu ies Canvas și clipurile UGC; iese teaserul din copertă.</p>
+    <details class="st-extra" id="st-up"><summary>Coperta (opțional, pentru teaser)</summary>
+      <label>Coperta (JPG sau PNG, max 10 MB)<input type="file" name="cover" accept=".jpg,.jpeg,.png"></label>
     </details>
   </form>
   <p id="st-msg" role="status"></p>
@@ -1329,7 +1332,7 @@ $("st-form").onsubmit = async e => {
   const asUrl = f => f && f.size ? new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); }) : "";
   const video = d.video && d.video.size ? d.video : null; delete d.video;
   if (d.audio && d.audio.size) d.audio_name = d.audio.name;
-  else if (!video && !d.url.trim()) { $("st-msg").textContent = "Pune un link YouTube sau încarcă videoclipul ori piesa, la „Din fișiere”."; return; }
+  else if (!video) { $("st-msg").textContent = "Încarcă videoclipul sau piesa de pe calculator."; return; }
   if (video) {   // fisierul brut, cu progres: poate avea sute de MB, nu incape in JSON
     const up = await uploadVideo(video);
     if (!up.id) { $("st-msg").textContent = up.error || "Nu am putut încărca videoclipul."; return; }
@@ -1339,7 +1342,7 @@ $("st-form").onsubmit = async e => {
   [d.audio, d.cover] = await Promise.all([asUrl(d.audio), asUrl(d.cover)]);
   const r = await fetch("/api/studio", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d) }).catch(() => null);
   if (!r) $("st-msg").textContent = "Serverul nu răspunde.";
-  else if (r.status === 422) $("st-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…; refrenul ca 1:43 sau 103; data lansării scurtă, ex. 05.03.";
+  else if (r.status === 422) $("st-msg").textContent = "Încarcă videoclipul sau piesa; refrenul ca 1:43 sau 103; data lansării scurtă, ex. 05.03.";
   else if (r.status === 400) $("st-msg").textContent = "Fișierul e prea mare sau nu e de tipul cerut (piesa max 40 MB, coperta JPG/PNG max 10 MB).";
   else if (r.status === 409) $("st-msg").textContent = "Studio lucrează deja la o piesă. Așteaptă să termine.";
   pollStudio();

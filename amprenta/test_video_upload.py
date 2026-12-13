@@ -86,6 +86,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         urllib.request.urlopen(req, timeout=10); raise AssertionError("trebuia 422")
     except urllib.error.HTTPError as e:
         assert e.code == 422 and not monitor.studio_job["running"]
+    # doar fisiere de pe calculator: un link YouTube singur nu mai porneste Studio
+    req = urllib.request.Request(url + "/api/studio", data=json.dumps({"url": "https://www.youtube.com/watch?v=CqnhdBrzbCY",
+                                 "greutati": [1, 0, 0]}).encode(), headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        urllib.request.urlopen(req, timeout=10); raise AssertionError("trebuia 422")
+    except urllib.error.HTTPError as e:
+        assert e.code == 422 and not monitor.studio_job["running"]
     # dupa o repornire, panoul arata ultimul rezultat de pe disc (exemplul), nu un Studio gol
     old_out, monitor.STUDIO_OUT = monitor.STUDIO_OUT, os.path.join(d, "out")
     for name, t in (("Vechi", 100), ("Nou", 200), ("Fara clipuri", 300)):

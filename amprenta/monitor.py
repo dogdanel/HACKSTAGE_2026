@@ -1228,7 +1228,7 @@ class Handler(SimpleHTTPRequestHandler):
     def start_studio(self):
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))
-            url, start = str(d.get("url", "")).strip(), str(d.get("start", "")).strip()
+            url, start = "", str(d.get("start", "")).strip()   # doar fisiere de pe calculator: fara link YouTube
             upload = None
             if d.get("audio") or d.get("cover") or d.get("video"):
                 upload = {"cover": data_url(d.get("cover"), (b"\xff\xd8", b"\x89PNG"), 10)}
@@ -1250,14 +1250,14 @@ class Handler(SimpleHTTPRequestHandler):
             variante = d.get("variante", True) is not False   # implicit da; pagina trimite false cand bifa e scoasa
         except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
-        if (not YT.match(url) and not (upload and (upload.get("audio") or upload.get("video")))) or (start and not START.match(start)) \
+        if not (upload and (upload.get("audio") or upload.get("video"))) or (start and not START.match(start)) \
                 or not 1 <= momente <= 5 or not DATE.match(data) \
                 or (greutati and (len(greutati) != 3 or not all(0 <= w <= 1 for w in greutati) or sum(greutati) <= 0)):
-            return self.send_error(422, "Link YouTube obligatoriu; inceputul refrenului ca 1:43 sau 103")
+            return self.send_error(422, "Incarca videoclipul sau piesa; inceputul refrenului ca 1:43 sau 103")
         with studio_lock:  # Studio lucreaza in input/ si output/, deci o singura piesa odata
             if studio_job["running"]:
                 return self.send_error(409, "Studio lucreaza deja la o piesa")
-            studio_job.update(running=True, url=url or "fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
+            studio_job.update(running=True, url="fisier: " + upload["name"], ok=None, dir=None, log=[], since=time.time())
         if upload and (upload.get("audio") or upload.get("video")):
             url = ""   # piesa urcata are prioritate fata de link
             if upload.get("video"):
