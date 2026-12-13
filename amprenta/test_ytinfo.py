@@ -14,8 +14,8 @@ API = {"items": [{"snippet": {"title": "Irina Rimes x The Motans - Oare m-ai iub
 calls = []
 
 
-def fake_urlopen(url, timeout=None):
-    calls.append(url)
+def fake_urlopen(req, timeout=None):
+    calls.append(req.full_url)
     return io.BytesIO(json.dumps(API).encode())
 
 
@@ -50,3 +50,39 @@ for _ in range(3):
 assert len(tries) == 1, tries
 m.urllib.request.urlopen = real
 print("ok")
+
+# fara cheie API: login-ul Google al administratorului, salvat in volum, da tokenul pentru aceleasi cereri
+import datetime, tempfile
+import google_login
+tmp = tempfile.mkdtemp()
+m.YT_LOGIN = os.path.join(tmp, "youtube_login.json")
+assert m.yt_login_token() is None   # fara login: yt-dlp, ca inainte
+exp = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+json.dump({"token": "tok-test", "refresh_token": "ref", "client_id": "id", "client_secret": "s", "expiry": exp,
+           "token_uri": "https://oauth2.googleapis.com/token", "scopes": google_login.SCOPES}, open(m.YT_LOGIN, "w"))
+seen = []
+def fake_urlopen2(req, timeout=None):
+    seen.append((req.full_url, req.get_header("Authorization")))
+    return io.BytesIO(json.dumps(API).encode())
+m.urllib.request.urlopen = fake_urlopen2
+m.YT_CACHE.clear()
+d = m.yt_info("https://www.youtube.com/watch?v=CqnhdBrzbCY")
+assert d["views"] == 1300000 and seen[0][1] == "Bearer tok-test" and "key=" not in seen[0][0], seen
+m.urllib.request.urlopen = real
+
+# clientul OAuth "Web application" din variabila GOOGLE_OAUTH_CLIENT (Railway): doar adresele inregistrate, pe https
+os.environ["GOOGLE_OAUTH_CLIENT"] = json.dumps({"web": {"client_id": "id.apps.googleusercontent.com", "client_secret": "s",
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth", "token_uri": "https://oauth2.googleapis.com/token",
+    "redirect_uris": ["https://monitor.example.app/oauth2callback", "http://localhost:8040/oauth2callback"]}})
+u = google_login.login_url("monitor.example.app", 8080, "https")
+assert u.startswith("https://accounts.google.com/") and "redirect_uri=https%3A%2F%2Fmonitor.example.app%2Foauth2callback" in u, u
+assert "youtube.readonly" in u
+for host, scheme in (("monitor.example.app", "http"), ("altceva.app", "https")):
+    try:
+        google_login.login_url(host, 8080, scheme); raise AssertionError("trebuia refuzat")
+    except ValueError as e:
+        assert "nu e înregistrată" in str(e)
+assert google_login.login_url("localhost:8040", 8040).startswith("https://accounts.google.com/")
+assert google_login.finish_login({"state": "necunoscut"}, 8080, True) == ("/", None)   # state falsificat: fara cookie
+del os.environ["GOOGLE_OAUTH_CLIENT"]
+print("ok login")

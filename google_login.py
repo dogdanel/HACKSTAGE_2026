@@ -1,8 +1,11 @@
 """Sign in with Google (YouTube), shared by server.py (Fan Pulse) and amprenta/monitor.py.
 
-Needs client_secret.json (Google OAuth "Desktop app" client) next to this file, YouTube Data API v3 enabled in the
-Cloud project, and every account that signs in added as a Test user while the consent screen is in Testing mode.
+The OAuth client comes from the GOOGLE_OAUTH_CLIENT environment variable (the JSON Google gives for a "Web
+application" client; used on Railway) or from client_secret.json next to this file (a "Desktop app" client, laptop
+only). YouTube Data API v3 must be enabled in the Cloud project, and every account that signs in added as a Test
+user while the consent screen is in Testing mode.
 """
+import json
 import os
 import secrets
 from http.cookies import SimpleCookie
@@ -29,20 +32,33 @@ def session_id(headers, port):
     return c[name].value if name in c else None
 
 
-def login_url(host, port):
+def client_config():
+    """The OAuth client: GOOGLE_OAUTH_CLIENT (server) or client_secret.json (laptop). None when neither exists."""
+    env = os.environ.get("GOOGLE_OAUTH_CLIENT", "").strip()
+    if env:
+        return json.loads(env)
+    return json.loads(SECRET.read_text(encoding="utf-8")) if SECRET.exists() else None
+
+
+def login_url(host, port, scheme="http"):
     """Google sign-in URL. Raises ValueError with a message for the user."""
-    if host not in (f"localhost:{port}", f"127.0.0.1:{port}"):  # loopback redirects are allowed for a Desktop client
+    cfg = client_config()
+    if not cfg:
+        raise ValueError(f"Lipsește clientul Google: variabila GOOGLE_OAUTH_CLIENT sau {SECRET.name} în {SECRET.parent}")
+    redirect = f"{scheme}://{host}/oauth2callback"
+    if "web" in cfg:   # Web application: only the addresses registered in Google Cloud Console
+        if redirect not in cfg["web"].get("redirect_uris", []):
+            raise ValueError(f"Adresa {redirect} nu e înregistrată la clientul Google (Authorized redirect URIs)")
+    elif host not in (f"localhost:{port}", f"127.0.0.1:{port}"):  # Desktop app: loopback redirects only
         raise ValueError(f"Deschide pagina pe http://localhost:{port}")
-    if not SECRET.exists():
-        raise ValueError(f"Lipsește {SECRET.name} în {SECRET.parent}")
     from google_auth_oauthlib.flow import Flow
-    flow = Flow.from_client_secrets_file(str(SECRET), SCOPES, redirect_uri=f"http://{host}/oauth2callback")
+    flow = Flow.from_client_config(cfg, SCOPES, redirect_uri=redirect)
     url, state = flow.authorization_url(prompt="select_account")
     PENDING[state] = flow
     return url
 
 
-def finish_login(q, port):
+def finish_login(q, port, secure=False):
     """Handles /oauth2callback. Returns (redirect location, Set-Cookie value or None)."""
     flow = PENDING.pop(q.get("state", ""), None)
     if not flow or "code" not in q:  # unknown state (forged/replayed) or the user pressed Cancel
@@ -53,7 +69,7 @@ def finish_login(q, port):
         return "/?error=" + quote(f"Login eșuat: {e}"), None
     sid = secrets.token_urlsafe(32)
     SESSIONS[sid] = flow.credentials
-    return "/", f"{cookie_name(port)}={sid}; Path=/; HttpOnly; SameSite=Lax"
+    return "/", f"{cookie_name(port)}={sid}; Path=/; HttpOnly; SameSite=Lax" + ("; Secure" if secure else "")
 
 
 def logout(headers, port):

@@ -410,7 +410,8 @@ def yt_info(url):
     vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url)
     try:
         key = os.environ.get("YT_API_KEY", "").strip()   # setata prin stdin din PowerShell poate avea \r\n la coada
-        d = yt_api_info(vid.group(1), key) if vid and key else yt_dlp_info(url)
+        token = None if key or not vid else yt_login_token()   # fara cheie: login-ul Google al administratorului
+        d = yt_api_info(vid.group(1), key, token) if vid and (key or token) else yt_dlp_info(url)
     except Exception as e:   # video privat, sters, retea, YouTube blocheaza serverul
         d = e
     with YT_LOCK:
@@ -429,10 +430,51 @@ def iso_seconds(text):
     return ((d * 24 + h) * 60 + mi) * 60 + se
 
 
-def yt_api_info(vid, key):
-    """Aceleasi campuri ca yt_dlp_info, din YouTube Data API v3 (1 unitate din cele 10.000 gratuite pe zi)."""
-    q = urlencode({"part": "snippet,statistics,contentDetails", "id": vid, "key": key})
-    with urllib.request.urlopen("https://www.googleapis.com/youtube/v3/videos?" + q, timeout=15) as r:
+YT_LOGIN = os.path.join(fp.HERE, "data", "youtube_login.json")   # login-ul Google al administratorului, in volum
+YT_LOGIN_LOCK = threading.Lock()
+
+
+def save_yt_login(creds):
+    """Pastreaza login-ul (cu refresh token) ca serverul sa citeasca detaliile clipurilor si dupa repornire."""
+    if not creds or not getattr(creds, "refresh_token", None):
+        return
+    os.makedirs(os.path.dirname(YT_LOGIN), exist_ok=True)
+    with YT_LOGIN_LOCK:
+        with open(YT_LOGIN, "w", encoding="utf-8") as f:
+            f.write(creds.to_json())
+        try:
+            os.chmod(YT_LOGIN, 0o600)
+        except OSError:
+            pass
+        YT_CACHE.clear()   # erorile tinute minte (YouTube blocat) nu mai sunt valabile
+
+
+def yt_login_token():
+    """Token de acces din login-ul salvat (reimprospatat cand expira); None daca nu exista login."""
+    if not os.path.isfile(YT_LOGIN):
+        return None
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request
+    from google.auth.exceptions import RefreshError
+    with YT_LOGIN_LOCK:
+        creds = Credentials.from_authorized_user_file(YT_LOGIN, google_login.SCOPES)
+        if not creds.valid:
+            try:
+                creds.refresh(Request())
+            except RefreshError as e:   # in modul Testing, Google expira login-ul dupa 7 zile
+                raise RuntimeError("login-ul Google al serverului a expirat: conecteaza-te din nou ca administrator") from e
+            with open(YT_LOGIN, "w", encoding="utf-8") as f:
+                f.write(creds.to_json())
+        return creds.token
+
+
+def yt_api_info(vid, key=None, token=None):
+    """Aceleasi campuri ca yt_dlp_info, din YouTube Data API v3 (1 unitate din cele 10.000 gratuite pe zi),
+    cu cheia API sau cu tokenul login-ului Google."""
+    q = urlencode({"part": "snippet,statistics,contentDetails", "id": vid, **({"key": key} if key else {})})
+    req = urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?" + q,
+                                 headers={"Authorization": "Bearer " + token} if token else {})
+    with urllib.request.urlopen(req, timeout=15) as r:
         items = json.load(r).get("items") or []
     if not items:
         raise RuntimeError("clipul nu exista sau e privat")
@@ -462,7 +504,7 @@ def yt_dlp_info(url):
 def video_stats(vid):
     """Tabloul de bord: ca yt_info, dar cu yt-dlp monitorul ia o pauza (reteaua e plina de posturi)."""
     url = "https://www.youtube.com/watch?v=" + vid
-    if os.environ.get("YT_API_KEY", "").strip():
+    if os.environ.get("YT_API_KEY", "").strip() or os.path.isfile(YT_LOGIN):
         return yt_info(url)
     with YT_LOCK:
         cached = time.time() - YT_CACHE.get(url, (0, None))[0] < YT_TTL
@@ -896,6 +938,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def scheme(self):
+        """https in spatele proxy-ului Railway (X-Forwarded-Proto), http pe laptop."""
+        return "https" if self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https" else "http"
+
     def redirect(self, to, cookie=None):
         self.send_response(302)
         self.send_header("Location", to)
@@ -927,11 +973,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(200, {"url": RELAY["url"]})
         if u.path == "/login":
             try:
-                return self.redirect(google_login.login_url(self.headers.get("Host", ""), PORT))
+                return self.redirect(google_login.login_url(self.headers.get("Host", ""), PORT, self.scheme()))
             except ValueError as e:  # message has diacritics: show it on the page, not in the HTTP status line
                 return self.redirect("/?error=" + quote(str(e)))
         if u.path == "/oauth2callback":
-            return self.redirect(*google_login.finish_login({k: v[0] for k, v in parse_qs(u.query).items()}, PORT))
+            to, cookie = google_login.finish_login({k: v[0] for k, v in parse_qs(u.query).items()}, PORT, self.scheme() == "https")
+            if cookie and self.admin():   # administratorul: serverul ia cu login-ul lui detaliile clipurilor YouTube
+                save_yt_login(google_login.SESSIONS.get(cookie.split("=", 1)[1].split(";", 1)[0]))
+            return self.redirect(to, cookie)
         if u.path == "/logout":
             return self.redirect("/", google_login.logout(self.headers, PORT))
         if u.path == "/api/me":
