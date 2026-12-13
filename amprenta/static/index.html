@@ -754,7 +754,8 @@ input[type=range]:focus-visible { outline:none; }
   <form id="form" method="dialog">
     <h2 id="dlg-h">Adaugă o piesă</h2>
     <p>Încarcă fișierul piesei: îi fac amprenta și îl șterg. În cel mult 30 s piesa intră în căutare pe toate posturile.</p>
-    <label>Fișierul piesei (MP3, WAV, M4A, FLAC, OGG, max 40 MB)<input type="file" name="audio" required accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+    <label>Fișierul piesei (MP3, WAV, M4A, FLAC, OGG, max 40 MB)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+    <label id="add-urlbox" style="display:none">Sau link YouTube — releul e pornit, laptopul aduce piesa<input name="url" placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
     <label>Artist<input name="artist" required maxlength="120" autocomplete="off"></label>
     <label>Titlu<input name="title" required maxlength="120" autocomplete="off"></label>
     <div class="err" id="err" role="alert"></div>
@@ -1201,6 +1202,7 @@ async function relayCheck() {
   const r = await fetch("/api/relay/status", {cache: "no-store"}).then(x => x.ok ? x.json() : null).catch(() => null);
   relayOn = !!(r && r.online);
   $("st-urlbox").style.display = relayOn ? "" : "none";
+  $("add-urlbox").style.display = relayOn ? "" : "none";   // si la Adauga piesa
 }
 relayCheck(); setInterval(relayCheck, 10000);
 function studioAsk(start) {
@@ -1490,14 +1492,17 @@ form.onsubmit = async e => {
   e.preventDefault();
   const f = form.audio.files[0];
   if (f && f.size > 40 * 2 ** 20) { $("err").textContent = "Fișierul are peste 40 MB."; return; }
-  if (!f) { $("err").textContent = "Alege fișierul piesei (MP3, WAV, M4A, FLAC sau OGG)."; return; }
+  const url = relayOn ? form.url.value.trim() : "";   // linkul YouTube merge doar prin releu
+  if (!f && !url) { $("err").textContent = relayOn ? "Alege fișierul piesei sau pune linkul YouTube." : "Alege fișierul piesei (MP3, WAV, M4A, FLAC sau OGG)."; return; }
+  if (!f && !ytId(url)) { $("err").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…"; return; }
   const d = {artist: form.artist.value.trim(), title: form.title.value.trim()};
   $("go").disabled = true;
   try {
-    Object.assign(d, {audio_name: f.name, audio: await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); })});
+    if (f) Object.assign(d, {audio_name: f.name, audio: await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); })});
+    else d.url = url;
     const r = await fetch("/api/songs", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d) });
     if (r.status === 202) { dlg.close(); form.reset(); tick(); }
-    else $("err").textContent = r.status === 422 ? "Am nevoie de un fișier MP3, WAV, M4A, FLAC sau OGG, plus artist și titlu." : `Serverul a refuzat cererea (${r.status}).`;
+    else $("err").textContent = r.status === 422 ? (f ? "Am nevoie de un fișier MP3, WAV, M4A, FLAC sau OGG, plus artist și titlu." : "Releul nu mai e pornit sau linkul nu e bun: încarcă fișierul piesei.") : `Serverul a refuzat cererea (${r.status}).`;
   } catch { $("err").textContent = "Serverul nu răspunde. Pornește-l cu python monitor.py."; }
   $("go").disabled = false;
 };

@@ -64,17 +64,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     got = []
     t = threading.Thread(target=lambda: got.append(monitor.relay_comments("https://youtu.be/abcdefghijk", wait=20)))
     t.start(); time.sleep(1.5)
-    assert relay() == (200, {"url": None, "comments": "https://youtu.be/abcdefghijk"})
+    assert relay() == (200, {"url": None, "audio": False, "comments": "https://youtu.be/abcdefghijk"})
     assert cpost("", b"nu e json") == 400
     assert cpost("", json.dumps({"title": "T", "comments": [{"text": "super", "like_count": 3}]}).encode()) == 200
     t.join(10)
     assert got and got[0]["comments"][0]["text"] == "super" and monitor.RELAY_FAN["url"] is None
-    assert relay() == (200, {"url": None, "comments": None})
+    assert relay() == (200, {"url": None, "audio": False, "comments": None})
     assert relay("?name=a.mp4", b"x")[0] == 409            # nimic cerut: nu primeste fisiere
     logs = []
     t = threading.Thread(target=lambda: logs.append(monitor.relay_fetch("https://youtu.be/abcdefghijk", logs.append, wait=20)))
     t.start(); time.sleep(1.5)
-    assert relay() == (200, {"url": "https://youtu.be/abcdefghijk", "comments": None})
+    assert relay() == (200, {"url": "https://youtu.be/abcdefghijk", "audio": False, "comments": None})
     assert relay("?name=a.exe", b"x")[0] == 400            # doar audio/video
     assert relay("?name=..%2F..%2Fclip.mp4", b"video")[0] == 200   # numele ramane in input/
     assert relay("?name=clip.mp3&done=1", b"audio")[0] == 200
@@ -115,8 +115,25 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert not os.path.exists(path)   # audio-ul nu ramane pe disc
     assert add({"artist": "Test", "title": "B", "audio": wav, "audio_name": "x.exe"}) == 422
     assert add({"artist": "Test", "title": "B"}) == 422   # nici link, nici fisier
-    assert add({"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "artist": "Test", "title": "B"}) == 422   # linkul YouTube nu mai e primit
+    YTU = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    monitor.RELAY["seen"] = 0
+    assert add({"url": YTU, "artist": "Test", "title": "B"}) == 422   # fara releu linkul YouTube nu e primit
     assert len(seen) == 1
+    # cu releul pornit: releul aduce doar MP3-ul intr-un dosar temporar, apoi piesa se amprenteaza cu linkul ca sursa
+    monitor.RELAY["seen"] = time.time()
+    assert add({"url": "https://evil.example/x", "artist": "Test", "title": "B"}) == 422
+    assert add({"url": YTU, "artist": "Test", "title": "C"}) == 202
+    for _ in range(50):
+        if monitor.RELAY["url"]: break
+        time.sleep(0.1)
+    assert relay() == (200, {"url": YTU, "audio": True, "comments": None})
+    assert relay("?name=Test%20-%20C.mp3&done=1", b"audio-mp3")[0] == 200
+    for _ in range(50):
+        if len(seen) == 2: break
+        time.sleep(0.1)
+    ok, a_, t_, src, path = seen[1]
+    assert ok and (a_, t_, src) == ("Test", "C", YTU) and path.endswith("Test - C.mp3"), seen
+    monitor.RELAY["seen"] = 0
     monitor.add_song = real_add
     # pe server (AMPRENTA_ADMIN setata): panoul cere parola, telefonul si actualizarea aplicatiei nu
     os.environ["AMPRENTA_ADMIN"] = "parola-test"

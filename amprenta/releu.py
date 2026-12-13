@@ -17,12 +17,13 @@ def call(base, token, query="", body=None, size=0):
     return json.load(urllib.request.urlopen(req, timeout=900))
 
 
-def fetch(base, token, url):
+def fetch(base, token, url, audio_only=False):
     from download import download   # importat aici: cere yt-dlp si ffmpeg doar cand chiar descarca
     with tempfile.TemporaryDirectory() as d:
         audio, video = download(url, d)
-        for i, p in enumerate((video, audio)):   # audio la urma: ?done=1 porneste Studio cand are tot
-            q = "?name=" + urllib.parse.quote(p.name) + ("&done=1" if i else "")
+        files = (audio,) if audio_only else (video, audio)   # pentru amprenta ajunge MP3-ul
+        for i, p in enumerate(files):   # audio la urma: ?done=1 porneste Studio cand are tot
+            q = "?name=" + urllib.parse.quote(p.name) + ("&done=1" if i == len(files) - 1 else "")
             print(f"urc {p.name} ({p.stat().st_size / 2**20:.1f} MiB)", flush=True)
             with open(p, "rb") as f:   # fisierul e trimis pe bucati, nu incarcat tot in memorie
                 call(base, token, q, f, p.stat().st_size)
@@ -62,8 +63,8 @@ def main():
             if url:
                 print("serverul cere", url, flush=True)
                 try:
-                    fetch(base, token, url)
-                    print("gata, Studio porneste pe server", flush=True)
+                    fetch(base, token, url, ask.get("audio"))
+                    print("gata, serverul face amprenta" if ask.get("audio") else "gata, Studio porneste pe server", flush=True)
                 except Exception as e:   # descarcarea sau urcarea a picat: serverul afla, ca sa nu astepte degeaba
                     print("!", e, flush=True)
                     call(base, token, "?fail=" + urllib.parse.quote(str(e).splitlines()[-1][:200]), b"x", 1)

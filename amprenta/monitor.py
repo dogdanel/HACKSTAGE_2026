@@ -302,6 +302,24 @@ def add_song(url, artist, title, source=None):
     JOBS.pop(key, None)
 
 
+def add_song_relay(url, artist, title):
+    """Piesa din link YouTube: releul aduce audio-ul pe server, apoi amprenta ca la fisier; linkul ramane sursa piesei."""
+    key = "releu " + str(time.time())
+    JOBS[key] = {"title": title, "artist": artist, "status": "se descarca si se amprenteaza", "step": "releul aduce piesa",
+                 "since": time.time(), "log": []}
+    def log(m):
+        JOBS[key]["log"].append(time.strftime("%H:%M:%S ") + m)
+    with tempfile.TemporaryDirectory(dir=os.path.join(fp.HERE, "data")) as d:
+        if not relay_fetch(url, log, wait=600, dest=d):
+            JOBS[key]["status"] = "esuat: " + (JOBS[key]["log"] or ["releul nu a raspuns"])[-1][11:].lstrip("! ")[:160]
+            time.sleep(30)
+            return JOBS.pop(key, None)
+        JOBS.pop(key, None)
+        audio = next((os.path.join(d, f) for f in os.listdir(d) if f.lower().endswith(AUDIO_EXT)), None)
+        if audio:
+            add_song(audio, artist, title, url)
+
+
 YT_LINK_TRIED = set()   # piesele pentru care am cautat deja clipul (o cautare costa 100 de unitati din 10.000/zi)
 
 
@@ -730,7 +748,7 @@ def data_url(value, magic, max_mb):
 
 
 # ---------- releul YouTube: YouTube blocheaza serverele (Railway), asa ca un laptop cu releu.py descarca clipul si il urca aici ----------
-RELAY = {"url": None, "done": False, "err": None, "seen": 0.0}   # cererea in asteptare; o singura piesa odata, ca Studio
+RELAY = {"url": None, "done": False, "err": None, "seen": 0.0, "dir": None, "audio": False}   # cererea in asteptare; o singura piesa odata, ca Studio
 RELAY_FAN = {"url": None, "info": None, "err": None}   # comentariile cerute releului pentru Fan Pulse (separat de Studio)
 RELAY_ONLINE_SEC = 20                               # releul intreaba la 3 s; fara semn de atata timp e oprit
 
@@ -754,20 +772,25 @@ def relay_online():
 RELAY_MAX = 400 * 2**20                             # cat poate avea un fisier urcat de releu
 
 
-def relay_fetch(url, log, wait=900):
-    """Lasa cererea pentru releu si asteapta clipul in studio/input/. Intoarce True cand a venit tot."""
-    inp = os.path.join(STUDIO, "input")
-    os.makedirs(os.path.join(inp, "vechi"), exist_ok=True)
-    for f in os.listdir(inp):   # ca download.py: piesa veche se muta in vechi/, nu se sterge
-        if f.lower().endswith(MEDIA_EXT):
-            os.replace(os.path.join(inp, f), os.path.join(inp, "vechi", f))
-    RELAY.update(url=url, done=False, err=None)
+def relay_fetch(url, log, wait=900, dest=None):
+    """Lasa cererea pentru releu si asteapta clipul in studio/input/ (sau doar audio-ul, in dest, pentru amprenta).
+    Intoarce True cand a venit tot."""
+    if RELAY["url"]:   # releul aduce un singur clip odata
+        log("! Releul aduce deja alt clip; incearca din nou peste un minut")
+        return False
+    if dest is None:
+        inp = os.path.join(STUDIO, "input")
+        os.makedirs(os.path.join(inp, "vechi"), exist_ok=True)
+        for f in os.listdir(inp):   # ca download.py: piesa veche se muta in vechi/, nu se sterge
+            if f.lower().endswith(MEDIA_EXT):
+                os.replace(os.path.join(inp, f), os.path.join(inp, "vechi", f))
+    RELAY.update(url=url, done=False, err=None, dir=dest, audio=dest is not None)
     log("YouTube nu lasa serverul sa descarce: astept laptopul cu releul (amprenta/releu.py) sa aduca clipul")
     t0 = time.time()
     while time.time() - t0 < wait and not RELAY["done"] and not RELAY["err"]:
         time.sleep(1)
     ok, err = RELAY["done"], RELAY["err"]
-    RELAY.update(url=None)
+    RELAY.update(url=None, dir=None, audio=False)
     if not ok:
         log("! Releul nu a adus clipul: " + (err or f"niciun laptop cu releu.py nu a raspuns in {wait // 60} minute"))
     return ok
@@ -1304,7 +1327,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN):
                 return self.send_error(403, "cheie gresita")
             RELAY["seen"] = time.time()
-            return self.send_json(200, {"url": RELAY["url"], "comments": RELAY_FAN["url"]})
+            return self.send_json(200, {"url": RELAY["url"], "audio": RELAY["audio"], "comments": RELAY_FAN["url"]})
         if u.path == "/api/relay/status":   # pagina arata linkul YouTube in Studio doar cat releul e pornit
             return self.send_json(200, {"online": relay_online()})
         if u.path == "/login":
@@ -1556,7 +1579,15 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(400)
         if not (0 < len(artist) <= 120 and 0 < len(title) <= 120):
             return self.send_error(422, "Artist si titlu sunt obligatorii")
-        # doar fisier: YouTube blocheaza descarcarea de pe serverele din cloud ("Sign in to confirm you're not a bot")
+        url = str(d.get("url", "")).strip()
+        if not audio and url:   # YouTube blocheaza serverul: linkul merge doar prin releul de pe laptop
+            if not YT.match(url):
+                return self.send_error(422, "Am nevoie de un link youtube.com/watch?v=... sau youtu.be/...")
+            if not relay_online():
+                return self.send_error(422, "Linkul YouTube merge doar cand releul e pornit; altfel incarca fisierul piesei")
+            threading.Thread(target=add_song_relay, args=(url, artist, title), daemon=True).start()
+            self.send_response(202)
+            return self.end_headers()
         ext = os.path.splitext(name)[1].lower()
         if not audio or ext not in AUDIO_EXT:
             return self.send_error(422, "Incarca piesa: MP3, WAV, M4A, FLAC sau OGG, plus artist si titlu")
@@ -1800,7 +1831,7 @@ class Handler(SimpleHTTPRequestHandler):
         name = re.sub(r"[^\w .,&()'｜-]", "", os.path.basename(q.get("name", [""])[0])).strip()[:120]
         if not name.lower().endswith(MEDIA_EXT) or not 0 < n <= RELAY_MAX:
             return self.send_error(400, "name cu extensie audio/video si cel mult 400 MB")
-        inp = os.path.join(STUDIO, "input")
+        inp = RELAY["dir"] or os.path.join(STUDIO, "input")   # dir: audio pentru amprenta, nu pentru Studio
         fd, tmp = tempfile.mkstemp(suffix=".part", dir=inp)
         try:
             with os.fdopen(fd, "wb") as f:
@@ -1816,7 +1847,8 @@ class Handler(SimpleHTTPRequestHandler):
             if os.path.exists(tmp):
                 os.remove(tmp)
             return self.send_error(400, str(e))
-        studio_job["log"].append(time.strftime("%H:%M:%S ") + f"releu: am primit {name} ({n / 2**20:.1f} MiB)")
+        if not RELAY["dir"]:
+            studio_job["log"].append(time.strftime("%H:%M:%S ") + f"releu: am primit {name} ({n / 2**20:.1f} MiB)")
         if q.get("done"):
             RELAY["done"] = True
         self.close_connection = False
