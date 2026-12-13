@@ -1240,7 +1240,9 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_response(200)
                     self.send_header("Content-Type", "image/png")
                     self.send_header("Content-Length", str(len(body)))
-                    self.send_header("Cache-Control", "no-cache")
+                    # pagina redeseneaza piesele la cateva secunde: imaginea trebuie sa vina din cache, nu iar de la server
+                    self.send_header("Cache-Control", "public, max-age=3600")
+                    self.send_header("Last-Modified", self.date_time_string(int(os.path.getmtime(f))))
                     self.end_headers()
                     return self.wfile.write(body)
             return self.send_error(404)
