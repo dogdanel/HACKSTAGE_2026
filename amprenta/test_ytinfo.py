@@ -145,3 +145,35 @@ assert any(c["artist"] and c["reply"] for c in r["comments"])   # raspunsul arti
 m.urllib.request.urlopen = real
 del os.environ["YT_API_KEY"]
 print("ok fan pulse prin api")
+
+# tabloul de bord fara login in pagina: ultimele clipuri vin din canalul conectat pe server
+srv = ThreadingHTTPServer(("127.0.0.1", 0), m.Handler)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+m.PORT = srv.server_port
+CH = {"channel": "Canalul serverului", "avatar": None, "videos": [{"id": "Had4Qkh8E3U", "title": "Cel mai nou", "published": "2026-12-12"}]}
+m.server_videos = lambda: CH
+me = json.load(real(f"http://127.0.0.1:{srv.server_port}/api/me", timeout=10))
+assert me["videos"][0]["id"] == "Had4Qkh8E3U" and me["from_server"] and not me["logged_in"], me
+m.server_videos = lambda: (_ for _ in ()).throw(RuntimeError("login expirat"))
+try:
+    real(f"http://127.0.0.1:{srv.server_port}/api/me", timeout=10)
+    raise AssertionError("fara canal trebuia 401")
+except m.urllib.error.HTTPError as e:
+    assert e.code == 401 and json.load(e) == {"logged_in": False}
+srv.shutdown()
+print("ok canal server")
+
+# piesa adaugata din fisier: serverul ii cauta clipul YouTube, ca pagina sa arate poza clipului
+import tempfile as _t, fp as _fp
+_fp.DB = os.path.join(_t.mkdtemp(), "t.db")
+c = _fp.db()
+c.execute("INSERT INTO songs(artist,title,source,seconds,n_hashes) VALUES('Tzanca Uraganu','Bun venit','fisier: t.mp3',147,1)")
+c.execute("INSERT INTO songs(artist,title,source,seconds,n_hashes) VALUES('A','B','https://www.youtube.com/watch?v=CqnhdBrzbCY',1,1)")
+c.commit()
+asked = []
+m.find_youtube = lambda a, t: asked.append((a, t)) or "PPBIP53pnm4"
+m.link_youtube(); m.link_youtube()   # a doua oara nu mai cauta
+assert asked == [("Tzanca Uraganu", "Bun venit")], asked
+yts = {s["artist"]: s["yt"] for s in m.state()["songs"]}
+assert yts == {"Tzanca Uraganu": "PPBIP53pnm4", "A": "CqnhdBrzbCY"}, yts
+print("ok clip pentru piesa din fisier")

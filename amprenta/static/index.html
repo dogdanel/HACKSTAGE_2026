@@ -1097,14 +1097,15 @@ let meData = null, lvStarted = false;
 function maybeLatest() {
   if (lvStarted || !meData || !lastState) return;  // astept si contul, si lista de piese
   lvStarted = true;
-  const mine = meData.logged_in && (meData.videos || [])[0];
+  const mine = (meData.videos || [])[0];   // canalul tau, sau (nelogat) canalul conectat pe server
   const songs = lastState.songs.filter(x => x.yt), demo = songs.find(x => /absen/i.test(x.title)) || songs[0];
-  const pick = ytId(localStorage.lvUrl || "");  // linkul ales de tine are prioritate fata de canal
+  delete localStorage.lvUrl;   // linkul ales nu mai ramane salvat: la deschidere apare mereu ultimul clip al canalului
+  const pick = ytId(sessionStorage.lvUrl || "");  // linkul ales in pagina are prioritate pana inchizi tabul
   const vid = pick || (mine ? mine.id : demo && demo.yt);
-  $("lv-src").textContent = pick ? "linkul ales de tine" : mine ? "de pe canalul tău" : demo ? "demo: " + demo.title : "";
-  $("lv-form").url.value = localStorage.lvUrl || "";
+  $("lv-src").textContent = pick ? "linkul ales de tine" : mine ? (meData.logged_in ? "de pe canalul tău" : "ultimul clip de pe " + (meData.channel || "canal")) : demo ? "demo: " + demo.title : "";
+  $("lv-form").url.value = sessionStorage.lvUrl || "";
   if (!vid) { $("lv-msg").textContent = "Conectează-te cu Google sau urmărește o piesă cu link YouTube."; return; }
-  lv3(meData.logged_in ? (meData.videos || []).slice(0, 3) : [], vid);
+  lv3((meData.videos || []).slice(0, 3), vid);
   loadLatest(vid);
 }
 // conectat la Google: ultimele 3 clipuri ale canalului, cu cifrele lor; un clic arata detaliile complete dedesubt
@@ -1129,7 +1130,7 @@ $("lv-form").onsubmit = e => {
   e.preventDefault();
   const u = $("lv-form").url.value.trim();
   if (u && !ytId(u)) { $("lv-msg").hidden = false; $("lv-msg").textContent = "Am nevoie de un link youtube.com/watch?v=… sau youtu.be/…"; return; }
-  localStorage.lvUrl = u;
+  sessionStorage.lvUrl = u;
   if (lastState && meData) { lvStarted = false; maybeLatest(); }
 };
 async function loadLatest(vid) {

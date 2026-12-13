@@ -294,10 +294,47 @@ def add_song(url, artist, title, source=None):
             JOBS[key]["log"].append(time.strftime("%H:%M:%S ") + line.strip())
             del JOBS[key]["log"][:-60]
     pause(key, False)
-    if p.wait():
+    if not p.wait():
+        threading.Thread(target=link_youtube, daemon=True).start()   # piesa din fisier: ii caut clipul pentru poza
+    else:
         JOBS[key]["status"] = "esuat: " + (out or ["eroare necunoscuta"])[-1][:160]
         time.sleep(30)
     JOBS.pop(key, None)
+
+
+YT_LINK_TRIED = set()   # piesele pentru care am cautat deja clipul (o cautare costa 100 de unitati din 10.000/zi)
+
+
+def find_youtube(artist, title):
+    """Id-ul clipului YouTube al piesei, cautat prin YouTube Data API (cheia sau login-ul salvat), sau None."""
+    key = os.environ.get("YT_API_KEY", "").strip()
+    token = None if key else yt_login_token()
+    if not (key or token):
+        return None
+    q = urlencode({"part": "snippet", "type": "video", "maxResults": 1, "q": f"{artist} {title}", **({"key": key} if key else {})})
+    req = urllib.request.Request("https://www.googleapis.com/youtube/v3/search?" + q,
+                                 headers={"Authorization": "Bearer " + token} if token else {})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        items = json.load(r).get("items") or []
+    return items[0]["id"]["videoId"] if items else None
+
+
+def link_youtube():
+    """Piesele adaugate din fisier nu au link YouTube: le caut clipul, ca pagina sa arate poza lui, nu spectrograma."""
+    c = fp.db()
+    for sid, artist, title, src in c.execute("SELECT id, artist, title, source FROM songs").fetchall():
+        if sid in YT_LINK_TRIED or re.search(r"(?:v=|youtu\.be/)[\w-]{11}", src or ""):
+            continue
+        YT_LINK_TRIED.add(sid)
+        try:
+            vid = find_youtube(artist, title)
+        except Exception as e:   # fara login sau cota terminata: piesa ramane cu spectrograma
+            print("caut clipul piesei", sid, ":", e, flush=True)
+            continue
+        if vid:
+            c.execute("UPDATE songs SET source = ? WHERE id = ?", (f"{src or ''} · https://www.youtube.com/watch?v={vid}", sid))
+            c.commit()
+            print(f"#{sid} {artist} - {title}: clipul YouTube {vid}", flush=True)
 
 
 def report_csv(t_from, t_to, kind="rezumat", song_id=None):
@@ -470,6 +507,21 @@ def yt_login_token():
             with open(YT_LOGIN, "w", encoding="utf-8") as f:
                 f.write(creds.to_json())
         return creds.token
+
+
+SERVER_VIDEOS = {"t": 0.0, "d": None}   # ultimele clipuri ale canalului din login-ul salvat, tinute 10 min
+
+
+def server_videos():
+    """Canalul si ultimele 3 clipuri ale contului Google salvat pe server (login-ul administratorului), sau None."""
+    if time.time() - SERVER_VIDEOS["t"] < YT_TTL:
+        return SERVER_VIDEOS["d"]
+    if not yt_login_token():   # reimprospateaza si salveaza tokenul; None fara login
+        return None
+    from google.oauth2.credentials import Credentials
+    d = google_login.latest_videos(Credentials.from_authorized_user_file(YT_LOGIN, google_login.SCOPES))
+    SERVER_VIDEOS.update(t=time.time(), d=d)
+    return d
 
 
 def session_token(headers):
@@ -1290,7 +1342,15 @@ class Handler(SimpleHTTPRequestHandler):
         if u.path == "/logout":
             return self.redirect("/", google_login.logout(self.headers, PORT))
         if u.path == "/api/me":
-            return self.send_json(*google_login.me(self.headers, PORT))
+            code, me = google_login.me(self.headers, PORT)
+            if not me.get("logged_in") and not me.get("error"):   # vizitator nelogat: clipurile canalului din login-ul serverului
+                try:
+                    ch = server_videos()
+                    if ch and ch.get("videos"):
+                        code, me = 200, {**me, **ch, "from_server": True}
+                except Exception as e:   # login-ul serverului expirat: tabloul ramane pe piesa demo
+                    print("canalul serverului:", e, flush=True)
+            return self.send_json(code, me)
         if u.path == "/api/studio":
             return self.send_json(200, studio_state())
         if u.path == "/api/video":
@@ -1835,6 +1895,7 @@ def main():
         threading.Thread(target=m.listen_tv, args=(st,), daemon=True).start()
     print(f"{len(sts)} posturi radio si {len(tv)} canale TV monitorizate, cate 10 s pe rand, maximum {args.parallel} capturi odata. Dashboard: http://localhost:{args.port}")
     threading.Thread(target=adb_reverse, daemon=True).start()
+    threading.Thread(target=link_youtube, daemon=True).start()
     print(f"Telefon: adresa http://<IP-ul laptopului>:{args.port}, cheia {TOKEN}" + ("" if args.host != "127.0.0.1" else " (porneste cu --host 0.0.0.0 ca sa fie vizibil in retea)"))
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 
