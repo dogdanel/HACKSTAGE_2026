@@ -86,6 +86,24 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         urllib.request.urlopen(req, timeout=10); raise AssertionError("trebuia 422")
     except urllib.error.HTTPError as e:
         assert e.code == 422 and not monitor.studio_job["running"]
+    # zonele fierbinti din audio: piesa de pe calculator -> curba de 100 de bucati si hook-ul
+    song = os.path.join(d, "Artist - Piesa.mp3")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=40:sample_rate=22050",
+                    "-af", "volume='if(between(t,20,30),1,0.2)':eval=frame", song], check=True)
+    def heat(name, body, ctype="application/octet-stream"):
+        req = urllib.request.Request(url + "/api/heat?name=" + urllib.parse.quote(name), data=body,
+                                     headers={"Content-Type": ctype}, method="POST")
+        try:
+            r = urllib.request.urlopen(req, timeout=300); return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode("utf-8", "replace")[:300]
+    st, h = heat("Artist - Piesa.mp3", open(song, "rb").read())
+    assert st == 200 and len(h["heatmap"]) == 100 and 39 < h["duration"] < 41, (st, h)
+    peak = max(h["heatmap"], key=lambda x: x[2])
+    assert 19 <= peak[0] <= 31 and h["hook"][1] - h["hook"][0] <= 10, (peak, h["hook"])   # partea tare a piesei
+    assert heat("text.txt", b"abc")[0] == 415 and heat("a.mp3", b"abc", "application/json")[0] == 400
+    assert heat("gol.mp3", b"nu e audio")[0] == 422
+    print("zone fierbinti din fisier: varf la", peak[0], "s, hook", h["hook"])
     # doar fisiere de pe calculator: un link YouTube singur nu mai porneste Studio
     req = urllib.request.Request(url + "/api/studio", data=json.dumps({"url": "https://www.youtube.com/watch?v=CqnhdBrzbCY",
                                  "greutati": [1, 0, 0]}).encode(), headers={"Content-Type": "application/json"}, method="POST")

@@ -1123,6 +1123,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.listen_phone()
         if urlparse(self.path).path == "/api/relay":
             return self.relay_upload()
+        if urlparse(self.path).path == "/api/heat":   # zonele fierbinti din audio, cand YouTube nu le da
+            if not self.trusted():
+                self.close_connection = True
+                return self.send_error(403, "doar din panou")
+            return self.heat_upload()
         if urlparse(self.path).path == "/api/studio/video":   # videoclipul, ca fisier brut (poate avea GB): nu in JSON
             if not self.trusted():
                 self.close_connection = True
@@ -1326,6 +1331,51 @@ class Handler(SimpleHTTPRequestHandler):
         UPLOADS[uid] = {"path": path, "name": name, "t": time.time()}
         self.close_connection = False
         self.send_json(200, {"id": uid, "mb": round(n / 2**20, 1)})
+
+    def heat_upload(self):
+        """Piesa sau videoclipul de pe calculator (?name=, corp brut) -> curba de energie si hook-ul, ca "Cele mai
+        redate" de pe YouTube. Fisierul se sterge imediat dupa analiza."""
+        self.close_connection = True   # la refuz nu citim corpul (poate avea GB)
+        name = os.path.basename(parse_qs(urlparse(self.path).query).get("name", [""])[0]).strip()[:160]
+        n = int(self.headers.get("Content-Length") or 0)
+        ok_type = name.lower().endswith(AUDIO_EXT + VIDEO_EXT) and 0 < n <= VIDEO_MAX
+        if not ok_type and 0 < n <= 1 << 20:   # corp mic refuzat: il citim, ca browserul sa primeasca raspunsul curat
+            self.rfile.read(n)
+        if self.headers.get("Content-Type", "").split(";")[0] != "application/octet-stream":
+            return self.send_error(400)
+        if not name.lower().endswith(AUDIO_EXT + VIDEO_EXT):
+            return self.send_json(415, {"error": "Merge o piesă (MP3, WAV, M4A, FLAC, OGG) sau un videoclip."})
+        if not 0 < n <= VIDEO_MAX:
+            return self.send_json(413, {"error": f"Fișierul are cel mult {VIDEO_MAX // 2**30} GB."})
+        with tempfile.TemporaryDirectory() as d:
+            src, wav = os.path.join(d, "in" + os.path.splitext(name)[1].lower()), os.path.join(d, "a.wav")
+            try:
+                with open(src, "wb") as f:
+                    left = n
+                    while left:
+                        chunk = self.rfile.read(min(left, 1 << 20))
+                        if not chunk:
+                            raise OSError("conexiunea s-a intrerupt")
+                        f.write(chunk)
+                        left -= len(chunk)
+            except OSError as e:
+                return self.send_json(400, {"error": f"Încărcarea s-a întrerupt: {e}"})
+            self.close_connection = False
+            try:   # doar sunetul, mono, cel mult 15 minute: analiza nu are nevoie de mai mult
+                subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-threads", "2", "-i", src,
+                                "-vn", "-ac", "1", "-ar", "22050", "-t", "900", wav], check=True, capture_output=True, timeout=600)
+                os.remove(src)
+                code = os.path.join(ROOT, "studio")   # scriptul sta langa cod, nu in folderul de lucru al Studio
+                p = subprocess.run([sys.executable, "-B", "heat.py", wav], cwd=code, capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", timeout=600,
+                                   env={**os.environ, "OMP_NUM_THREADS": "4", "NUMBA_NUM_THREADS": "4"})
+                if p.returncode:
+                    raise RuntimeError((p.stderr.strip().splitlines() or ["analiza a esuat"])[-1][:200])
+                return self.send_json(200, json.loads(p.stdout))
+            except subprocess.CalledProcessError:
+                return self.send_json(422, {"error": "Fișierul nu are sunet sau ffmpeg nu îl poate citi."})
+            except (RuntimeError, subprocess.TimeoutExpired, ValueError) as e:
+                return self.send_json(500, {"error": f"Analiza nu a mers: {e}"})
 
     def relay_upload(self):
         """Releul urca un fisier al clipului cerut (?name=, corpul = fisierul), cu cheia in X-Token.
