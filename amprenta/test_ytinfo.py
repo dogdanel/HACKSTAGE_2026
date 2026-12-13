@@ -76,7 +76,7 @@ os.environ["GOOGLE_OAUTH_CLIENT"] = json.dumps({"web": {"client_id": "id.apps.go
     "redirect_uris": ["https://monitor.example.app/oauth2callback", "http://localhost:8040/oauth2callback"]}})
 u = google_login.login_url("monitor.example.app", 8080, "https")
 assert u.startswith("https://accounts.google.com/") and "redirect_uri=https%3A%2F%2Fmonitor.example.app%2Foauth2callback" in u, u
-assert "youtube.readonly" in u
+assert "youtube.readonly" in u and "prompt=consent" in u and "access_type=offline" in u
 for host, scheme in (("monitor.example.app", "http"), ("altceva.app", "https")):
     try:
         google_login.login_url(host, 8080, scheme); raise AssertionError("trebuia refuzat")

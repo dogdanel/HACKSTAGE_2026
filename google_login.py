@@ -53,7 +53,8 @@ def login_url(host, port, scheme="http"):
         raise ValueError(f"Deschide pagina pe http://localhost:{port}")
     from google_auth_oauthlib.flow import Flow
     flow = Flow.from_client_config(cfg, SCOPES, redirect_uri=redirect)
-    url, state = flow.authorization_url(prompt="select_account")
+    # consent: Google trimite refresh token doar la acord; fara el, un cont care a mai acceptat nu primeste unul
+    url, state = flow.authorization_url(prompt="consent select_account")
     PENDING[state] = flow
     return url
 

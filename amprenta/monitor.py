@@ -437,6 +437,7 @@ YT_LOGIN_LOCK = threading.Lock()
 def save_yt_login(creds):
     """Pastreaza login-ul (cu refresh token) ca serverul sa citeasca detaliile clipurilor si dupa repornire."""
     if not creds or not getattr(creds, "refresh_token", None):
+        print("login Google fara refresh token: nu il pastrez pentru detaliile YouTube", flush=True)
         return
     os.makedirs(os.path.dirname(YT_LOGIN), exist_ok=True)
     with YT_LOGIN_LOCK:
@@ -447,6 +448,7 @@ def save_yt_login(creds):
         except OSError:
             pass
         YT_CACHE.clear()   # erorile tinute minte (YouTube blocat) nu mai sunt valabile
+    print("login Google pastrat pentru detaliile YouTube", flush=True)
 
 
 def yt_login_token():
