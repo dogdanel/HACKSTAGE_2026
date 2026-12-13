@@ -86,3 +86,21 @@ assert google_login.login_url("localhost:8040", 8040).startswith("https://accoun
 assert google_login.finish_login({"state": "necunoscut"}, 8080, True) == ("/", None)   # state falsificat: fara cookie
 del os.environ["GOOGLE_OAUTH_CLIENT"]
 print("ok login")
+
+# cardul "Ultimul videoclip": cine e logat cu Google foloseste tokenul lui (clipul poate fi privat), nu yt-dlp
+from http.server import ThreadingHTTPServer
+import threading, urllib.error
+class FakeCreds:
+    valid, token = True, "tok-sesiune"
+google_login.SESSIONS["sid-test"] = FakeCreds()
+seen.clear()
+m.urllib.request.urlopen = fake_urlopen2
+srv = ThreadingHTTPServer(("127.0.0.1", 0), m.Handler)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+m.PORT = srv.server_port
+req = real(m.urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/api/video?id=Had4Qkh8E3U",
+           headers={"Cookie": f"{google_login.cookie_name(m.PORT)}=sid-test"}), timeout=10)
+assert json.load(req)["views"] == 1300000 and seen[-1][1] == "Bearer tok-sesiune", seen
+srv.shutdown()
+m.urllib.request.urlopen = real
+print("ok video privat")

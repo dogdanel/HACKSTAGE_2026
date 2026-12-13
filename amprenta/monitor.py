@@ -468,6 +468,20 @@ def yt_login_token():
         return creds.token
 
 
+def session_token(headers):
+    """Tokenul login-ului Google din pagina (cookie), reimprospatat daca a expirat; None fara login."""
+    creds = google_login.SESSIONS.get(google_login.session_id(headers, PORT))
+    if not creds:
+        return None
+    if not creds.valid:
+        from google.auth.transport.requests import Request
+        try:
+            creds.refresh(Request())
+        except Exception:   # login expirat sau revocat: ca un vizitator nelogat
+            return None
+    return creds.token
+
+
 def yt_api_info(vid, key=None, token=None):
     """Aceleasi campuri ca yt_dlp_info, din YouTube Data API v3 (1 unitate din cele 10.000 gratuite pe zi),
     cu cheia API sau cu tokenul login-ului Google."""
@@ -992,7 +1006,8 @@ class Handler(SimpleHTTPRequestHandler):
             if not re.fullmatch(r"[\w-]{11}", vid):
                 return self.send_error(422)
             try:
-                return self.send_json(200, video_stats(vid))
+                token = session_token(self.headers)   # cine e logat cu Google isi vede si clipurile private/nelistate
+                return self.send_json(200, yt_api_info(vid, token=token) if token else video_stats(vid))
             except Exception as e:   # video privat, sters, retea
                 return self.send_json(502, {"error": str(e)[:300]})
         if u.path == "/api/releases" and self.trusted():   # emailurile fanilor doar pentru administrator
