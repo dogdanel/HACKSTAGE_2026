@@ -444,6 +444,7 @@ main .kpi span { font-size:clamp(28px, 2.6vw, 40px); }
 :is(#app, body) input[type=file] { height:auto; padding:6px; color:var(--muted); font-size:13px; cursor:pointer; }
 input[type=file]::file-selector-button { height:32px; margin-right:12px; padding:0 14px; border:0; border-radius:8px; background:var(--control); color:var(--text); font:500 13px/1 var(--body); cursor:pointer; transition:background .15s, color .15s; }
 input[type=file]:hover::file-selector-button { background:var(--gold-fill); color:#191919; }
+input[hidden] { display:none !important; }   /* butoanele cu fisier ascuns (ex. Incarca MP3-ul) nu arata campul nativ */
 
 /* butoane: auriu cu volum discret, cel linistit cu contur; ridicare usoara la hover */
 :is(#app, body) .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:var(--r); font-weight:600; letter-spacing:.01em; text-decoration:none;
