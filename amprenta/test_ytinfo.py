@@ -115,3 +115,33 @@ assert not m.Handler.admin(FakeReq())
 assert not m.Handler.admin(FakeReq(f"{google_login.cookie_name(m.PORT)}=sid-falsificat"))
 del os.environ["AMPRENTA_ADMIN"]
 print("ok admin google")
+
+# Fan Pulse pe server: comentariile vin din YouTube Data API (commentThreads), nu din yt-dlp (blocat pe Railway)
+def thread(cid, author, text, likes, owner=False, replies=()):
+    sn = lambda a, t, l, o: {"authorDisplayName": a, "textOriginal": t, "likeCount": l, "publishedAt": "2026-12-01T10:00:00Z",
+                             "authorChannelId": {"value": "UCartist" if o else "UC" + a}}
+    return {"id": cid, "snippet": {"channelId": "UCartist", "topLevelComment": {"id": cid, "snippet": sn(author, text, likes, owner)}},
+            "replies": {"comments": [{"id": cid + "." + r[0], "snippet": sn(*r, True)} for r in replies]}}
+PAGES = [{"items": [thread("c1", "Ana", "Superba piesa! 1:20 e cel mai tare moment", 50),
+                    thread("c2", "Ion", "Vino la Cluj cu un concert!", 12, replies=[("Irina", "Venim curand!", 30)])],
+          "nextPageToken": "p2"},
+         {"items": [thread("c3", "Dan", "Nu imi place deloc, slaba", 1)]}]
+seen = []
+def fake_api(req, timeout=None):
+    seen.append(req.full_url)
+    if "/videos?" in req.full_url:
+        return io.BytesIO(json.dumps(API).encode())
+    return io.BytesIO(json.dumps(PAGES[1 if "pageToken=p2" in req.full_url else 0]).encode())
+m.urllib.request.urlopen = fake_api
+m.fanpulse.fetch = lambda *a: (_ for _ in ()).throw(AssertionError("yt-dlp nu trebuia folosit"))
+os.environ["YT_API_KEY"] = "cheie-test"
+m.fan_job.update(running=True, url="u", msg="", pct=2, total=None, yt_total=None, result=None, error=None)
+m.run_fan("https://www.youtube.com/watch?v=CqnhdBrzbCY")
+r = m.fan_job["result"]
+assert m.fan_job["error"] is None and not m.fan_job["running"], m.fan_job["error"]
+assert r["analyzed"] == 4 and r["total"] == 890, (r["analyzed"], r["total"])
+assert sum("commentThreads" in u for u in seen) == 2 and all("key=cheie-test" in u for u in seen)
+assert any(c["artist"] and c["reply"] for c in r["comments"])   # raspunsul artistului e recunoscut
+m.urllib.request.urlopen = real
+del os.environ["YT_API_KEY"]
+print("ok fan pulse prin api")

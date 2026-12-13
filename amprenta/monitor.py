@@ -24,7 +24,7 @@ import planner, smartlink
 sys.path.insert(0, os.path.join(ROOT, "auth"))
 import oauth
 import html
-from datetime import date
+from datetime import date, datetime
 
 STUDIO = os.path.join(ROOT, "studio")
 with open(os.path.join(STUDIO, "genuri.json"), encoding="utf-8") as f:
@@ -804,10 +804,53 @@ def fan_progress(m):
         j.update(pct=j["pct"] + 2, msg="Citesc clipul de pe YouTube")
 
 
+API_COMMENTS_MAX = 5000   # 50 de pagini x 100 = 50 de unitati din cele 10.000 gratuite pe zi
+
+
+def api_comments(vid, key=None, token=None):
+    """Comentariile clipului din YouTube Data API (commentThreads), in forma in care le da yt-dlp lui fanpulse.
+    Merge de pe server, unde yt-dlp e blocat de YouTube ("Sign in to confirm you're not a bot")."""
+    v = yt_api_info(vid, key, token)
+    total = v.get("comments") or 0
+    fan_job.update(total=min(total, API_COMMENTS_MAX) or None, yt_total=total or None, pct=20,
+                   msg=f"Clipul are ~{total} comentarii; le iau prin YouTube API" if total else "Citesc comentariile prin YouTube API")
+    head = {"Authorization": "Bearer " + token} if token else {}
+    out, page = [], ""
+    while len(out) < API_COMMENTS_MAX:
+        q = urlencode({"part": "snippet,replies", "videoId": vid, "maxResults": 100, "order": "relevance",
+                       "textFormat": "plainText", **({"pageToken": page} if page else {}), **({"key": key} if key else {})})
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                    "https://www.googleapis.com/youtube/v3/commentThreads?" + q, headers=head), timeout=20) as r:
+                d = json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 403 and not out:   # comentariile sunt oprite la clip sau cota zilei s-a terminat
+                raise RuntimeError("YouTube nu da comentariile clipului (oprite sau cota zilnica terminata)") from e
+            raise
+        for it in d.get("items") or []:
+            owner = it["snippet"].get("channelId")
+            for c, parent in [(it["snippet"]["topLevelComment"], "root")] + [(x, it["id"]) for x in (it.get("replies") or {}).get("comments", [])]:
+                sn = c["snippet"]
+                out.append({"id": c["id"], "author": sn.get("authorDisplayName", ""), "text": sn.get("textOriginal") or sn.get("textDisplay", ""),
+                            "like_count": sn.get("likeCount") or 0, "parent": parent,
+                            "timestamp": int(datetime.fromisoformat(sn["publishedAt"].replace("Z", "+00:00")).timestamp()) if sn.get("publishedAt") else None,
+                            "author_is_uploader": bool(owner) and (sn.get("authorChannelId") or {}).get("value") == owner})
+        tot = max(fan_job["total"] or 0, len(out))
+        fan_job.update(pct=max(fan_job["pct"], 20 + round(72 * min(len(out), tot) / max(tot, 1))),
+                       msg=f"Descarc comentariile: {len(out)} din ~{tot}")
+        page = d.get("nextPageToken")
+        if not page:
+            break
+    return {"title": v.get("full_title"), "duration": v.get("duration"), "comment_count": total, "comments": out[:API_COMMENTS_MAX]}
+
+
 def run_fan(url):
     pause("fanpulse", True)   # comentariile vin tot de pe YouTube, ca la Studio
     try:
-        info = fanpulse.fetch(url, fan_progress)
+        vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", url)
+        key = os.environ.get("YT_API_KEY", "").strip()
+        token = None if key or not vid else yt_login_token()   # fara cheie: login-ul Google salvat pe server
+        info = api_comments(vid.group(1), key, token) if vid and (key or token) else fanpulse.fetch(url, fan_progress)
         pause("fanpulse", False)
         fan_job.update(pct=95, msg="Analizez tonul, cererile, orașele și superfanii")
         r = fan_cities(fanpulse.analyze_info(info))
