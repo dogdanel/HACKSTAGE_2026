@@ -104,3 +104,14 @@ assert json.load(req)["views"] == 1300000 and seen[-1][1] == "Bearer tok-sesiune
 srv.shutdown()
 m.urllib.request.urlopen = real
 print("ok video privat")
+
+# administratorul = cine e conectat cu Google (fara parola); vizitatorul nelogat de pe server nu e
+class FakeReq:
+    def __init__(self, cookie=""):
+        self.client_address, self.headers = ("10.0.0.5", 1234), {"Cookie": cookie}
+os.environ["AMPRENTA_ADMIN"] = "parola-test"
+assert m.Handler.admin(FakeReq(f"{google_login.cookie_name(m.PORT)}=sid-test"))
+assert not m.Handler.admin(FakeReq())
+assert not m.Handler.admin(FakeReq(f"{google_login.cookie_name(m.PORT)}=sid-falsificat"))
+del os.environ["AMPRENTA_ADMIN"]
+print("ok admin google")

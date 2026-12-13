@@ -819,9 +819,9 @@ async function deleteSong(x) {
   toast(`Am șters „${x.title}”.`);
   tick();
 }
-// demo deschis (jurizare): panoul merge fara parola, dar stergerile o cer; /admin o cere, apoi intoarce in panou
+// demo deschis (jurizare): panoul merge fara cont, dar stergerile cer conectarea cu Google (contul administratorului)
 function needAdmin() {
-  if (confirm("Ștergerea cere parola administratorului. Te autentifici acum?")) location.href = "/admin";
+  if (confirm("Ștergerea cere conectarea cu Google. Te conectezi acum?")) location.href = "/login";
   return false;
 }
 function toast(text) {

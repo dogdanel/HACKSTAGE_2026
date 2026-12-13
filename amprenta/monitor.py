@@ -912,8 +912,11 @@ class Handler(SimpleHTTPRequestHandler):
         return self.admin() or bool(os.environ.get("AMPRENTA_OPEN"))
 
     def admin(self):
-        """Laptopul (127.0.0.1) sau, pe server (Railway), cine stie parola AMPRENTA_ADMIN (HTTP Basic, orice utilizator)."""
+        """Laptopul (127.0.0.1), cine e conectat cu Google in panou (in modul Testing Google lasa sa se conecteze doar
+        conturile de la Test users) sau, ca rezerva, cine stie parola AMPRENTA_ADMIN (HTTP Basic)."""
         if self.client_address[0] == "127.0.0.1" and not os.environ.get("AMPRENTA_ADMIN"):
+            return True
+        if google_login.SESSIONS.get(google_login.session_id(self.headers, PORT)):
             return True
         pw = os.environ.get("AMPRENTA_ADMIN")
         auth = self.headers.get("Authorization", "")
@@ -942,7 +945,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def need_admin(self):
         """Demo deschis: stergerile cer parola. Pagina arata mesajul si linkul /admin."""
-        return self.send_json(403, {"error": "Ștergerea cere parola administratorului.", "login": "/admin"})
+        return self.send_json(403, {"error": "Ștergerea cere conectarea cu Google.", "login": "/login"})
 
     def send_json(self, code, body):
         data = json.dumps(body).encode()
@@ -992,7 +995,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.redirect("/?error=" + quote(str(e)))
         if u.path == "/oauth2callback":
             to, cookie = google_login.finish_login({k: v[0] for k, v in parse_qs(u.query).items()}, PORT, self.scheme() == "https")
-            if cookie and self.admin():   # administratorul: serverul ia cu login-ul lui detaliile clipurilor YouTube
+            if cookie:   # conectat cu Google = administrator: serverul ia cu login-ul lui detaliile clipurilor YouTube
                 save_yt_login(google_login.SESSIONS.get(cookie.split("=", 1)[1].split(";", 1)[0]))
             return self.redirect(to, cookie)
         if u.path == "/logout":
@@ -1012,16 +1015,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(502, {"error": str(e)[:300]})
         if u.path == "/api/releases" and self.trusted():   # emailurile fanilor doar pentru administrator
             return self.send_json(200, [release_view(r, self.admin()) for r in load_releases()])
-        if u.path == "/admin":   # in demo deschis: aici se cere parola, apoi browserul o trimite la fiecare cerere
-            if self.admin():
-                return self.redirect("/")
-            if not os.environ.get("AMPRENTA_ADMIN"):
-                return self.send_error(403, "parola AMPRENTA_ADMIN nu e setata pe server")
-            self.send_response(401)
-            self.send_header("WWW-Authenticate", 'Basic realm="Amprenta", charset="UTF-8"')
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
+        if u.path == "/admin":   # administratorul se conecteaza cu Google, nu cu parola
+            return self.redirect("/" if self.admin() else "/login")
         if u.path.startswith("/l/"):
             return self.smart_link(u)
         if u.path == "/api/fanpulse" and self.trusted():

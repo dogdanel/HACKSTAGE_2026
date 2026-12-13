@@ -133,11 +133,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     r = releases()
     assert "fans" not in r[0] and r[0]["stats"]["fans"] == 1   # numarul fanilor, fara adrese
     assert releases("parola-test")[0]["fans"][0]["email"] == "fan@x.ro"
-    assert send("/api/releases", {"action": "delete", "id": 1}) == (403, {"error": "Ștergerea cere parola administratorului.", "login": "/admin"})
+    assert send("/api/releases", {"action": "delete", "id": 1}) == (403, {"error": "Ștergerea cere conectarea cu Google.", "login": "/login"})
     assert send("/api/songs/delete", {"id": 1})[0] == 403
     st, rs = send("/api/releases", {"action": "task", "id": 1, "task": "pitch", "done": True})   # restul Lansarii merge
     assert st == 200 and "fans" not in rs[0] and "pitch" in rs[0]["done"]
-    assert code("/admin") == 401 and code("/admin", "parola-test") == 200   # 200 = redirect urmat catre panou
+    # /admin trimite la login-ul Google (fara client Google in test: inapoi in panou cu mesajul de eroare)
+    assert code("/admin") == 200 and code("/admin", "parola-test") == 200
     assert send("/api/releases", {"action": "delete", "id": 1}, "parola-test") == (200, [])
     monitor.RELEASES = old_rel
     del os.environ["AMPRENTA_OPEN"]
