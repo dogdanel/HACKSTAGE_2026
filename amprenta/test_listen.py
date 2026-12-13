@@ -99,6 +99,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     assert not os.path.exists(path)   # audio-ul nu ramane pe disc
     assert add({"artist": "Test", "title": "B", "audio": wav, "audio_name": "x.exe"}) == 422
     assert add({"artist": "Test", "title": "B"}) == 422   # nici link, nici fisier
+    assert add({"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "artist": "Test", "title": "B"}) == 422   # linkul YouTube nu mai e primit
+    assert len(seen) == 1
     monitor.add_song = real_add
     # pe server (AMPRENTA_ADMIN setata): panoul cere parola, telefonul si actualizarea aplicatiei nu
     os.environ["AMPRENTA_ADMIN"] = "parola-test"

@@ -1390,30 +1390,26 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(200, {"deleted": sid}) if delete_song(sid) else self.send_error(404)
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))
-            url, artist, title = (str(d.get(k, "")).strip() for k in ("url", "artist", "title"))
+            artist, title = (str(d.get(k, "")).strip() for k in ("artist", "title"))
             name = os.path.basename(str(d.get("audio_name", "")))[:120]
             audio = data_url(d.get("audio"), None, 40)   # piesa urcata de pe calculator, max 40 MB
         except (ValueError, AttributeError, TypeError, binascii.Error):
             return self.send_error(400)
         if not (0 < len(artist) <= 120 and 0 < len(title) <= 120):
             return self.send_error(422, "Artist si titlu sunt obligatorii")
-        if audio:
-            ext = os.path.splitext(name)[1].lower()
-            if ext not in AUDIO_EXT:
-                return self.send_error(422, "piesa trebuie sa fie MP3, WAV, M4A, FLAC sau OGG")
-            fd, path = tempfile.mkstemp(suffix=ext, dir=os.path.join(fp.HERE, "data"))
-            with os.fdopen(fd, "wb") as f:
-                f.write(audio)
-            def run():   # ca la YouTube: dupa amprentare audio-ul nu ramane pe disc
-                try:
-                    add_song(path, artist, title, "fisier: " + name)
-                finally:
-                    os.remove(path)
-            threading.Thread(target=run, daemon=True).start()
-        elif YT.match(url):
-            threading.Thread(target=add_song, args=(url, artist, title), daemon=True).start()
-        else:
-            return self.send_error(422, "Link YouTube sau fisier audio, plus artist si titlu")
+        # doar fisier: YouTube blocheaza descarcarea de pe serverele din cloud ("Sign in to confirm you're not a bot")
+        ext = os.path.splitext(name)[1].lower()
+        if not audio or ext not in AUDIO_EXT:
+            return self.send_error(422, "Incarca piesa: MP3, WAV, M4A, FLAC sau OGG, plus artist si titlu")
+        fd, path = tempfile.mkstemp(suffix=ext, dir=os.path.join(fp.HERE, "data"))
+        with os.fdopen(fd, "wb") as f:
+            f.write(audio)
+        def run():   # dupa amprentare audio-ul nu ramane pe disc
+            try:
+                add_song(path, artist, title, "fisier: " + name)
+            finally:
+                os.remove(path)
+        threading.Thread(target=run, daemon=True).start()
         self.send_response(202)
         self.end_headers()
 

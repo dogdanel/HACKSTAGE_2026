@@ -751,9 +751,8 @@ input[type=range]:focus-visible { outline:none; }
 <dialog id="dlg" aria-labelledby="dlg-h">
   <form id="form" method="dialog">
     <h2 id="dlg-h">Adaugă o piesă</h2>
-    <p>Iau audio-ul de pe YouTube sau din fișierul tău, îi fac amprenta și îl șterg. În cel mult 30 s piesa intră în căutare pe toate posturile.</p>
-    <label>Link YouTube<input name="url" placeholder="https://www.youtube.com/watch?v=…" inputmode="url" autocomplete="off"></label>
-    <label>sau fișierul piesei (MP3, WAV, M4A, FLAC, OGG, max 40 MB)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+    <p>Încarcă fișierul piesei: îi fac amprenta și îl șterg. În cel mult 30 s piesa intră în căutare pe toate posturile.</p>
+    <label>Fișierul piesei (MP3, WAV, M4A, FLAC, OGG, max 40 MB)<input type="file" name="audio" required accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
     <label>Artist<input name="artist" required maxlength="120" autocomplete="off"></label>
     <label>Titlu<input name="title" required maxlength="120" autocomplete="off"></label>
     <div class="err" id="err" role="alert"></div>
@@ -1455,27 +1454,9 @@ setInterval(() => renderDemo("tick"), 30000);  // difuzarile noi apar si aici, f
 
 // adaugare piesa
 const dlg = $("dlg"), form = $("form");
-$("add").onclick = () => { $("err").textContent = ""; infoFor = ""; dlg.showModal(); move(dlg, { opacity: [0, 1], scale: [.97, 1] }, { duration: .25 }); };
+$("add").onclick = () => { $("err").textContent = ""; dlg.showModal(); move(dlg, { opacity: [0, 1], scale: [.97, 1] }, { duration: .25 }); };
 $("cancel").onclick = () => dlg.close();
-// la link nou, iau artistul si titlul de pe YouTube; nu suprascriu ce a scris omul de mana
-let autoFilled = {artist: "", title: ""}, infoFor = "";
-async function fillFromLink() {
-  const url = form.url.value.trim();
-  if (url === infoFor || !/^https:\/\/(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/.test(url)) return;
-  infoFor = url;
-  $("err").textContent = "Caut artistul și titlul…";
-  try {
-    const r = await fetch("/api/ytinfo?url=" + encodeURIComponent(url));
-    if (!r.ok) throw 0;
-    const d = await r.json();
-    if (form.url.value.trim() !== url) return;  // linkul s-a schimbat intre timp
-    for (const k of ["artist", "title"]) {
-      if (!form[k].value || form[k].value === autoFilled[k]) form[k].value = autoFilled[k] = d[k] || "";
-    }
-    $("err").textContent = "";
-  } catch { $("err").textContent = "Nu am găsit artistul și titlul, completează-le de mână."; }
-}
-form.url.addEventListener("input", fillFromLink);
+let autoFilled = {artist: "", title: ""};
 // fisier "Artist - Titlu.mp3": completez artistul si titlul din nume, tot fara sa suprascriu ce a scris omul
 form.audio.addEventListener("change", () => {
   const f = form.audio.files[0]; if (!f) return;
@@ -1483,20 +1464,19 @@ form.audio.addEventListener("change", () => {
   const guess = t.length ? {artist: a.trim(), title: t.join(" - ").trim()} : {artist: "", title: a.trim()};
   for (const k of ["artist", "title"]) if (guess[k] && (!form[k].value || form[k].value === autoFilled[k])) form[k].value = autoFilled[k] = guess[k];
 });
-form.url.addEventListener("change", fillFromLink);
 
 form.onsubmit = async e => {
   e.preventDefault();
   const f = form.audio.files[0];
   if (f && f.size > 40 * 2 ** 20) { $("err").textContent = "Fișierul are peste 40 MB."; return; }
-  if (!f && !form.url.value.trim()) { $("err").textContent = "Pune un link YouTube sau alege fișierul piesei."; return; }
-  const d = {url: form.url.value.trim(), artist: form.artist.value.trim(), title: form.title.value.trim()};
+  if (!f) { $("err").textContent = "Alege fișierul piesei (MP3, WAV, M4A, FLAC sau OGG)."; return; }
+  const d = {artist: form.artist.value.trim(), title: form.title.value.trim()};
   $("go").disabled = true;
   try {
-    if (f) Object.assign(d, {audio_name: f.name, audio: await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); })});
+    Object.assign(d, {audio_name: f.name, audio: await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); })});
     const r = await fetch("/api/songs", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d) });
     if (r.status === 202) { dlg.close(); form.reset(); tick(); }
-    else $("err").textContent = r.status === 422 ? "Am nevoie de un link youtube.com/watch?v=… sau de un fișier MP3, WAV, M4A, FLAC sau OGG, plus artist și titlu." : `Serverul a refuzat cererea (${r.status}).`;
+    else $("err").textContent = r.status === 422 ? "Am nevoie de un fișier MP3, WAV, M4A, FLAC sau OGG, plus artist și titlu." : `Serverul a refuzat cererea (${r.status}).`;
   } catch { $("err").textContent = "Serverul nu răspunde. Pornește-l cu python monitor.py."; }
   $("go").disabled = false;
 };
