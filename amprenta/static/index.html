@@ -645,6 +645,13 @@ input[type=range]:focus-visible { outline:none; }
 <div class="view" data-view="lansare" hidden>
 <section class="block" aria-labelledby="h-rel">
   <h2 id="h-rel">Lansare<span class="tip" tabindex="0" role="note" aria-label="Calendar invers, checklist și smart link cu pre-save" data-tip="Calendar invers, checklist și smart link cu pre-save">!</span></h2>
+  <form class="studio-form rel-form" id="rel-auto">
+    <label><span><b style="color:var(--text)">Piesa — MP3</b> sau WAV, M4A, FLAC, OGG; max 40 MB</span><input type="file" name="audio" required accept=".mp3,.wav,.m4a,.flac,.ogg"></label>
+    <label>Ziua lansării<input name="date" type="date" required style="color-scheme:dark"></label>
+    <label>Tip<select name="kind"><option value="single">Single</option><option value="ep">EP</option><option value="album">Album</option></select></label>
+    <button class="btn">Pornește lansarea</button>
+  </form>
+  <p class="legend" style="margin:8px 0 18px">Pui piesa și ziua: iau artistul, titlul, genul, ISRC-ul și coperta din fișier, o adaug în monitorul radio/TV și fac clipurile în Studio. Fără fișier, completează de mână mai jos.</p>
   <form class="studio-form rel-form" id="rel-new">
     <label>Titlul piesei<input name="title" required maxlength="120" autocomplete="off"></label>
     <label>Ziua lansării<input name="date" type="date" required style="color-scheme:dark"></label>
@@ -1494,6 +1501,10 @@ function renderReleases(rs) {
       <header><h3>${esc(r.title)}</h3><small>${esc(r.date)} · ${esc(r.kind)}</small><button class="btn quiet st-btn" data-reldel="${r.id}">Șterge</button></header>
       <progress max="100" value="${r.progress}"></progress><small>${r.progress}% gata</small>
       <p class="link">Smart link: ${link}</p>
+      ${r.auto ? `<p class="link">Făcut automat: ${r.auto.done.length ? esc(r.auto.done.map(k => FLABEL[k] || k).join(", ")) : "nimic din taguri"}${r.auto.monitor ? " · adăugată în monitorul radio/TV" : ""}
+        · Studio: ${r.studio_dir ? `<a href="#studio">clipurile sunt gata, în tabul Studio</a>`
+          : esc({asteapta: "pornește după amprentare…", lucreaza: "lucrează la clipuri…", ocupat: "era ocupat cu altă piesă, pornește-l din tabul Studio", eroare: "nu a mers, încearcă din tabul Studio"}[r.auto.studio] || "")}
+        ${r.auto.skipped.length ? `<br>De completat de mână: ${esc(r.auto.skipped.join(" · "))}` : ""}</p>` : ""}
       ${r.alerts.map(a => `<p class="al ${a.level}">${esc(a.msg)}</p>`).join("")}
       <p class="err" id="rel-err-${r.id}" role="status"></p>
       <div class="cols"><div><h4>Calendar</h4>${r.timeline.map(t => `<label class="task ${t.status}"><input type="checkbox" data-rel="${r.id}" data-task="${t.id}" ${t.status === "done" ? "checked" : ""}>
@@ -1510,7 +1521,25 @@ async function relPost(body, errEl) {
   errEl.textContent = r && r.status === 422 ? (await r.json()).error : "Serverul nu răspunde.";
   return false;
 }
-async function loadReleases() { try { renderReleases(await (await fetch("/api/releases", {cache: "no-store"})).json()); } catch {} }
+let relTimer;
+async function loadReleases() { try {
+  const rs = await (await fetch("/api/releases", {cache: "no-store"})).json();
+  renderReleases(rs);
+  clearTimeout(relTimer);   // cat Studio lucreaza pentru o lansare, reimprospatez ca sa apara clipurile
+  if (rs.some(r => r.auto && ["asteapta", "lucreaza"].includes(r.auto.studio)) && location.hash === "#lansare") relTimer = setTimeout(loadReleases, 5000);
+} catch {} }
+$("rel-auto").onsubmit = async e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(e.target)), f = d.audio;
+  if (f.size > 40 * 2 ** 20) { $("rel-msg").textContent = "Fișierul are peste 40 MB."; return; }
+  $("rel-msg").textContent = "Încarc piesa…";
+  d.audio_name = f.name;
+  d.audio = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); });
+  const r = await fetch("/api/releases/auto", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)}).catch(() => null);
+  if (r && r.ok) { $("rel-msg").textContent = ""; e.target.reset(); renderReleases(await r.json()); loadReleases(); return; }
+  if (r && r.status === 403) return needAdmin();
+  $("rel-msg").textContent = r && r.status === 422 ? (await r.json()).error : r ? `Serverul a refuzat piesa (${r.status}).` : "Serverul nu răspunde.";
+};
 $("rel-new").onsubmit = async e => {
   e.preventDefault();
   $("rel-msg").textContent = "";

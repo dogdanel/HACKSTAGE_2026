@@ -880,6 +880,95 @@ def change_release(d):
         return rs
 
 
+def read_tags(path):
+    """Tagurile fisierului si coperta atasata, din antetul citit de ffmpeg (ca probe_video, fara ffprobe)."""
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-i", path], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", timeout=60).stderr
+    head = err.split("Duration:", 1)[0]   # doar metadatele fisierului, nu si ale stream-urilor
+    tags = {k.lower(): v.strip() for k, v in re.findall(r"^    (\w+)\s*: (.*)$", head, re.M)}
+    c = re.search(r"Video: (\w+).*?, (\d{2,5})x(\d{2,5})\b.*\(attached pic\)", err)
+    return {"tags": tags, "cover": {"width": int(c[2]), "height": int(c[3]), "format": "png" if c[1] == "png" else "jpg"} if c else None}
+
+
+def auto_fields(meta, filename):
+    """Campurile vault-ului pe care le stim din fisier: tagurile, apoi numele „Artist - Titlu”. Fara I/O."""
+    t, stem = meta.get("tags", {}), os.path.splitext(os.path.basename(filename))[0]
+    a, sep, b = stem.partition(" - ")
+    f = {"title": t.get("title") or (b if sep else stem).strip(), "artist": t.get("artist") or t.get("album_artist") or (a.strip() if sep else None),
+         "genre": t.get("genre"), "isrc": t.get("tsrc") or t.get("isrc"), "language": t.get("language"),
+         "composers": [x.strip() for x in re.split(r"[,;/]", t.get("composer", "")) if x.strip()], "cover": meta.get("cover")}
+    return {k: v for k, v in f.items() if v}
+
+
+def update_release(rid, fn):
+    with rel_lock:
+        save_releases([fn(x) if x["id"] == rid else x for x in load_releases()])
+
+
+def auto_release(path, name, day, kind):
+    """Butonul „Porneste lansarea”: lansarea cu ce stim din fisier, apoi (in fundal) monitorul radio/TV si Studio.
+    Fisierul de la path e al acestei functii: se sterge cand termina. Intoarce lansarile."""
+    meta = read_tags(path)
+    f = auto_fields(meta, name)
+    with rel_lock:
+        rs = load_releases()
+        r = {**planner.new_release(f["title"], day, kind), "id": max((x["id"] for x in rs), default=0) + 1}
+        done, skipped = [], []
+        for k, v in f.items():
+            try:
+                r = planner.set_field(r, k, v)
+                done.append(k)
+            except ValueError as e:   # ex. ISRC gresit in tag, coperta prea mica: ramane de completat de mana
+                skipped.append(f"{k}: {e}")
+        if "artist" in r["vault"]:
+            r = smartlink.reserve_slug(r, [x.get("slug") for x in rs])
+        r["auto"] = {"done": done, "skipped": skipped, "studio": "asteapta"}
+        rs.append(r)
+        save_releases(rs)
+    threading.Thread(target=auto_work, args=(r["id"], path, name, f.get("artist") or "", f["title"], meta["cover"], day), daemon=True).start()
+    return rs
+
+
+def auto_work(rid, path, name, artist, title, cover, day):
+    def note(**k):
+        update_release(rid, lambda x: {**x, "auto": {**x.get("auto", {}), **k}})
+    try:
+        with open(path, "rb") as fh:
+            audio = fh.read()
+        pic = b""
+        if cover:
+            out = path + "." + cover["format"]
+            subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", path, "-an", "-frames:v", "1", "-c:v", "copy", out],
+                           capture_output=True, timeout=60)
+            if os.path.isfile(out):
+                pic = open(out, "rb").read()
+                os.remove(out)
+        if artist:   # monitorul cere artist si titlu
+            add_song(path, artist, title, "fisier: " + os.path.basename(name)[:120])
+            note(monitor=True)
+        with studio_lock:
+            busy = studio_job["running"]
+            if not busy:
+                studio_job.update(running=True, url="lansare: " + title, ok=None, dir=None, log=[], since=time.time())
+        if busy:
+            return note(studio="ocupat")
+        note(studio="lucreaza")
+        clean = re.sub(r"[^\w .,&()'-]", "", f"{artist} - {title}" if artist else title).strip()[:80] or "piesa"
+        upload = {"cover": pic, "name": clean, "ext": os.path.splitext(name)[1].lower(), "audio": audio}
+        run_studio("", "", 3, date.fromisoformat(day).strftime("%d.%m"), upload)
+        if studio_job["ok"] and studio_job["dir"]:
+            update_release(rid, lambda x: {**planner.complete(x, "assets"), "studio_dir": studio_job["dir"],
+                                           "auto": {**x.get("auto", {}), "studio": "gata"}})
+        else:
+            note(studio="eroare")
+    except Exception as e:   # lansarea ramane; pe card apare ce nu a mers
+        note(studio="eroare", error=str(e)[:200])
+        raise
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+
+
 def smart_page(r, src):
     """Pagina publica a lansarii (pre-save pana in Ziua Z, apoi ascultare)."""
     p, e = smartlink.page(r, date.today()), html.escape
@@ -1138,12 +1227,34 @@ class Handler(SimpleHTTPRequestHandler):
         # doar JSON: un site strain nu poate trimite application/json fara preflight, pe care nu il aprobam
         if not self.trusted():   # doar laptopul (sau, pe server, administratorul) adauga, sterge si porneste Studio
             return self.send_error(403, "doar de pe laptop")
-        if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete", "/api/teaser", "/api/releases") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+        if self.path not in ("/api/songs", "/api/studio", "/api/songs/delete", "/api/teaser", "/api/releases", "/api/releases/auto") or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
             return self.send_error(400)
         if self.path == "/api/studio":
             return self.start_studio()
         if self.path == "/api/teaser":
             return self.export_teaser()
+        if self.path == "/api/releases/auto":
+            try:
+                d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 60_000_000)))
+                name = os.path.basename(str(d.get("audio_name", "")))[:120]
+                audio = data_url(d.get("audio"), None, 40)   # piesa, max 40 MB
+                day, kind = str(d["date"]), str(d.get("kind", "single"))
+            except (ValueError, KeyError, AttributeError, TypeError, binascii.Error):
+                return self.send_error(400)
+            ext = os.path.splitext(name)[1].lower()
+            if not audio or ext not in AUDIO_EXT:
+                return self.send_json(422, {"error": "Alege piesa: MP3, WAV, M4A, FLAC sau OGG, max 40 MB."})
+            fd, path = tempfile.mkstemp(suffix=ext, dir=os.path.join(fp.HERE, "data"))
+            with os.fdopen(fd, "wb") as f:
+                f.write(audio)
+            try:
+                rs = auto_release(path, name, day, kind)
+            except Exception as e:   # pana porneste firul din fundal, fisierul e al nostru
+                os.remove(path)
+                if not isinstance(e, ValueError):
+                    raise
+                return self.send_json(422, {"error": str(e)})   # data sau tipul gresit: mesajul planificatorului
+            return self.send_json(200, [release_view(r, self.admin()) for r in rs])
         if self.path == "/api/releases":
             try:
                 d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 65536)))
